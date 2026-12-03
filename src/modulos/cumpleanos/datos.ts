@@ -21,6 +21,8 @@ export interface Cumple {
   creado: string;
   /** Si vino de un Excel: de cuál (al subirlo de nuevo, se actualiza en vez de duplicar). */
   importacion?: { archivo: string; hoja: string; fecha: string };
+  /** Ids de personas con el mismo nombre y fecha que se confirmó que son OTRAS personas (no se avisa como duplicado). */
+  distintos?: string[];
 }
 
 export const ORIGEN_CUMPLE: Record<Cumple['origen'], string> = { link: 'Link', manual: 'Diácono', excel: 'Excel' };
@@ -61,6 +63,57 @@ export function partirFecha(iso: string): { dia: number; mes: number; anio: numb
   const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) return null;
   return { anio: Number(m[1]), mes: Number(m[2]), dia: Number(m[3]) };
+}
+
+/** "Hna. José  Martínez" → "jose martinez": para comparar nombres sin tildes, mayúsculas ni tratamiento. */
+export function claveNombre(nombre: string) {
+  return nombre
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/^(herman[oa]s?|hn[oa]s?|hno|hna)\.?\s+/, '')
+    .replace(/[^a-z0-9ñ ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const sonDistintos = (a: Cumple, b: Cumple) => !!(a.distintos?.includes(b.id) || b.distintos?.includes(a.id));
+
+/** Personas con el mismo nombre y la misma fecha que nadie ha marcado como personas diferentes. */
+export function posiblesDuplicados(lista: Cumple[]): Cumple[][] {
+  const grupos = new Map<string, Cumple[]>();
+  for (const c of lista) {
+    const k = `${claveNombre(c.nombre)}|${c.dia}|${c.mes}`;
+    grupos.set(k, [...(grupos.get(k) || []), c]);
+  }
+  return [...grupos.values()].filter((g) => g.length > 1 && g.some((a, i) => g.slice(i + 1).some((b) => !sonDistintos(a, b))));
+}
+
+/** Registros con el mismo nombre y fecha que `datos` (sin contarse a sí mismo ni a los ya marcados como otra persona). */
+export function mismosQue(lista: Cumple[], datos: Pick<Cumple, 'nombre' | 'dia' | 'mes'> & { id?: string; distintos?: string[] }): Cumple[] {
+  const k = claveNombre(datos.nombre);
+  return lista.filter(
+    (c) => c.id !== datos.id && claveNombre(c.nombre) === k && c.dia === datos.dia && c.mes === datos.mes && !datos.distintos?.includes(c.id) && !(datos.id && c.distintos?.includes(datos.id)),
+  );
+}
+
+/** Une dos registros de la misma persona: se queda el más completo (con foto, más datos, el más antiguo) y toma lo que le falte del otro. */
+export function unirRegistros(a: Cumple, b: Cumple): { queda: Cumple; sobra: Cumple } {
+  const puntos = (c: Cumple) => (c.foto ? 4 : 0) + (c.telefono ? 1 : 0) + (c.anio ? 1 : 0) + (c.familia ? 1 : 0);
+  const [q, s] = puntos(a) > puntos(b) || (puntos(a) === puntos(b) && (a.creado || '') <= (b.creado || '')) ? [a, b] : [b, a];
+  const distintos = [...new Set([...(q.distintos || []), ...(s.distintos || [])])].filter((id) => id !== q.id && id !== s.id);
+  return {
+    queda: {
+      ...q,
+      telefono: q.telefono || s.telefono || '',
+      anio: q.anio || s.anio || null,
+      familia: q.familia || s.familia || '',
+      foto: q.foto || s.foto || '',
+      autorizaFoto: q.foto ? q.autorizaFoto : s.foto ? s.autorizaFoto : q.autorizaFoto,
+      ...(distintos.length ? { distintos } : {}),
+    },
+    sobra: s,
+  };
 }
 
 /** Cómo se le dice en el saludo: el primer nombre, o "Tía Marcela" / "Pastora Eliza" si lleva tratamiento. */

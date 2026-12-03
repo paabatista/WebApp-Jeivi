@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Download, FileSpreadsheet, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Upload } from 'lucide-react';
 import { ejecutarLote, type OperacionLote } from '../../lib/datos';
 import { nuevoId } from '../../lib/enlaces';
 import { explicarError } from '../../lib/errores';
@@ -20,6 +20,10 @@ import {
   procesarCumples,
   sugerirMapeoCumples,
   type Accion,
+  type Decision,
+  decisionInicial,
+  opcionesDuplicado,
+  resolverDuplicado,
   type FilaCumple,
   type MapeoCumple,
 } from './importarDatos';
@@ -84,7 +88,8 @@ function textoAccion(f: FilaCumple, a: Accion | null | undefined): { texto: stri
   if (!a) return { texto: '…', clase: 'suave' };
   if (a.tipo === 'nuevo') return { texto: 'Nuevo', clase: 'texto-exito' };
   if (a.tipo === 'actualizar') return { texto: 'Se actualiza', clase: 'texto-exito' };
-  if (a.tipo === 'completar') return { texto: `Se completa: ${a.campos.join(', ')}`, clase: 'texto-exito' };
+  if (a.tipo === 'completar') return { texto: a.campos.length ? `Se une y completa: ${a.campos.join(', ')}` : 'Se une con el registrado', clase: 'texto-exito' };
+  if (a.tipo === 'duplicado') return { texto: a.detalle, clase: 'texto-aviso' };
   return { texto: a.detalle, clase: 'suave' };
 }
 
@@ -98,6 +103,8 @@ export function ImportarCumples({ lista }: { lista: Cumple[] }) {
   const [mapeo, setMapeo] = useState<MapeoCumple>({});
   const [mesHoja, setMesHoja] = useState<number | null>(null);
   const [acciones, setAcciones] = useState<(Accion | null)[]>([]);
+  /** Lo que se eligió en cada posible duplicado (por fila). */
+  const [decisiones, setDecisiones] = useState<Record<string, Decision>>({});
   const [progreso, setProgreso] = useState('');
   const [resultado, setResultado] = useState('');
   const [error, setError] = useState('');
@@ -153,13 +160,18 @@ export function ImportarCumples({ lista }: { lista: Cumple[] }) {
   useEffect(() => {
     let vivo = true;
     setAcciones([]);
+    setDecisiones({});
     decidirAcciones(filas, lista).then((a) => vivo && setAcciones(a));
     return () => {
       vivo = false;
     };
   }, [filas, lista]);
 
-  const cuenta = (t: Accion['tipo']) => acciones.filter((a) => a?.tipo === t).length;
+  const claveFila = (f: FilaCumple) => `${f.hoja}|${f.fila}`;
+  // Lo que de verdad se hará con cada fila (los posibles duplicados según lo elegido).
+  const efectivas = acciones.map((a, i) => (a?.tipo === 'duplicado' ? resolverDuplicado(a, decisiones[claveFila(filas[i])] ?? decisionInicial(a)) : a));
+  const duplicados = acciones.filter((a) => a?.tipo === 'duplicado').length;
+  const cuenta = (t: Accion['tipo']) => efectivas.filter((a) => a?.tipo === t).length;
   const nuevos = cuenta('nuevo');
   const actualizan = cuenta('actualizar');
   const completan = cuenta('completar');
@@ -190,8 +202,8 @@ export function ImportarCumples({ lista }: { lista: Cumple[] }) {
 
     const ops: OperacionLote[] = [];
     filas.forEach((f, i) => {
-      const a = acciones[i];
-      if (!a || a.tipo === 'existe') return;
+      const a = efectivas[i];
+      if (!a || a.tipo === 'existe' || a.tipo === 'duplicado') return;
       const antes = porId.get(a.id);
       const { id: _id, ...previo } = (antes || {}) as Partial<Cumple>;
       let data: Record<string, unknown>;
@@ -211,14 +223,18 @@ export function ImportarCumples({ lista }: { lista: Cumple[] }) {
           autorizaFoto: true,
           creado: ahora,
           importacion,
+          ...(a.tipo === 'nuevo' && a.distintoDe ? { distintos: [a.distintoDe] } : {}),
         };
         data = nuevo;
       } else if (a.tipo === 'completar') {
+        // Se confirmó que es la misma persona: se le completan los datos y queda ligada a este Excel
+        // (al volver a subirlo ya no se pregunta de nuevo).
         data = {
           ...previo,
           telefono: previo.telefono || f.telefono,
           anio: previo.anio || f.anio,
           familia: previo.familia || f.familia,
+          importacion,
         };
       } else {
         data = { ...previo, ...datosActualizados(antes, f), ...(previo.importacion ? { importacion } : {}) };
@@ -229,7 +245,7 @@ export function ImportarCumples({ lista }: { lista: Cumple[] }) {
     try {
       await ejecutarLote(ops, (n) => setProgreso(`Guardando… ${n} de ${ops.length}`), `Excel "${archivo.name}" → cumpleaños`);
       setResultado(
-        [`${nuevos} nuevo(s)`, actualizan ? `${actualizan} actualizado(s)` : '', completan ? `${completan} completado(s)` : '', yaEstan ? `${yaEstan} ya estaban (no se tocaron)` : '']
+        [`${nuevos} nuevo(s)`, actualizan ? `${actualizan} actualizado(s)` : '', completan ? `${completan} unido(s) con su registro` : '', yaEstan ? `${yaEstan} sin tocar (ya estaban u omitidos)` : '']
           .filter(Boolean)
           .join(', '),
       );
@@ -375,7 +391,23 @@ export function ImportarCumples({ lista }: { lista: Cumple[] }) {
               <span>Filas que se omiten</span>
               <strong>{omitidas}</strong>
             </div>
+            {duplicados > 0 && (
+              <div className="tarjeta kpi">
+                <span>Posibles duplicados</span>
+                <strong className="texto-aviso">{duplicados}</strong>
+              </div>
+            )}
           </div>
+          {duplicados > 0 && (
+            <div className="aviso con-icono">
+              <AlertTriangle size={18} />
+              <span>
+                Hay {duplicados} posible{duplicados === 1 ? '' : 's'} duplicado{duplicados === 1 ? '' : 's'}: personas con el mismo nombre que ya están registradas o que
+                aparecen dos veces en el archivo. En la columna “Qué pasa” elige en cada una si es la misma persona (unir), si son personas diferentes
+                (agregar) u omitirla.
+              </span>
+            </div>
+          )}
           <div className="tabla-envoltura">
             <table className="tabla">
               <thead>
@@ -390,9 +422,10 @@ export function ImportarCumples({ lista }: { lista: Cumple[] }) {
               </thead>
               <tbody>
                 {filas.slice(0, 150).map((f, i) => {
-                  const e = textoAccion(f, acciones[i]);
+                  const a = acciones[i];
+                  const e = textoAccion(f, efectivas[i]);
                   return (
-                    <tr key={`${f.hoja}-${f.fila}`} className={f.omitida ? 'omitida' : ''}>
+                    <tr key={`${f.hoja}-${f.fila}`} className={f.omitida ? 'omitida' : a?.tipo === 'duplicado' ? 'fila-duplicado' : ''}>
                       <td>{juntar ? `${f.hoja} · ${f.fila}` : f.fila}</td>
                       <td>
                         {f.nombre || '—'}
@@ -401,7 +434,27 @@ export function ImportarCumples({ lista }: { lista: Cumple[] }) {
                       <td>{f.dia ? `${textoFecha(f)}${f.anio ? ` ${f.anio}` : ''}` : '—'}</td>
                       <td>{f.telefono || '—'}</td>
                       <td>{f.familia || '—'}</td>
-                      <td className={e.clase}>{e.texto}</td>
+                      <td className={a?.tipo === 'duplicado' ? '' : e.clase}>
+                        {a?.tipo === 'duplicado' ? (
+                          <div className="decision-duplicado">
+                            <span className="texto-aviso con-icono pequeno">
+                              <AlertTriangle size={14} /> {a.detalle}
+                            </span>
+                            <select
+                              value={decisiones[claveFila(f)] ?? decisionInicial(a)}
+                              onChange={(ev) => setDecisiones((d) => ({ ...d, [claveFila(f)]: ev.target.value as Decision }))}
+                            >
+                              {opcionesDuplicado(a).map((o) => (
+                                <option key={o.valor} value={o.valor}>
+                                  {o.texto}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ) : (
+                          e.texto
+                        )}
+                      </td>
                     </tr>
                   );
                 })}

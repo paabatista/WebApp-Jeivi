@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Hoja } from '../finanzas/importar/leerArchivo';
-import type { Cumple } from './datos';
-import { arreglarNombre, decidirAcciones, filaEncabezadoCumples, marcarRepetidos, mesDeHoja, parsearCumple, procesarCumples, sugerirMapeoCumples } from './importarDatos';
+import { mismosQue, posiblesDuplicados, unirRegistros, type Cumple } from './datos';
+import { arreglarNombre, decidirAcciones, decisionInicial, filaEncabezadoCumples, marcarRepetidos, mesDeHoja, parsearCumple, procesarCumples, resolverDuplicado, sugerirMapeoCumples, type Duplicado } from './importarDatos';
 
 const A = 2026;
 
@@ -60,7 +60,8 @@ describe('procesarCumples', () => {
     expect(mesDeHoja('Hoja1')).toBeNull();
     const hoja: Hoja = { nombre: 'x', filas: [['Nombre', 'Fecha de nacimiento'], ['Ana', '01/02'], ['ana', '1/2']] };
     const filas = marcarRepetidos(procesarCumples(hoja, 0, { nombre: 0, fecha: 1 }, null, A));
-    expect(filas[1].omitida).toBe('Repetido en el Excel');
+    expect(filas[1].repetida).toBe(true);
+    expect(filas[1].omitida).toBeUndefined();
   });
 
   it('arreglarNombre solo cambia lo que está todo en mayúsculas', () => {
@@ -80,12 +81,56 @@ describe('decidirAcciones', () => {
       { ...base, id: 'l1', nombre: 'luis mora', dia: 10, mes: 10 },
       { ...base, id: 'l2', nombre: 'Eva Paz', dia: 3, mes: 5 },
     ]);
-    expect(primera[0]).toEqual({ tipo: 'completar', id: 'l1', campos: ['WhatsApp'] });
-    expect(primera[1]?.tipo).toBe('existe');
+    // Mismo nombre y fecha que alguien del link: posible duplicado; por defecto se une y se completa el WhatsApp.
+    const luis = primera[0] as Duplicado;
+    expect(luis).toMatchObject({ tipo: 'duplicado', id: 'l1', motivo: 'misma-fecha', campos: ['WhatsApp'] });
+    expect(resolverDuplicado(luis, decisionInicial(luis))).toEqual({ tipo: 'completar', id: 'l1', campos: ['WhatsApp'] });
+    expect(resolverDuplicado(luis, 'separar')).toEqual({ tipo: 'nuevo', id: luis.idNuevo, distintoDe: 'l1' });
+    expect(resolverDuplicado(luis, 'omitir').tipo).toBe('existe');
+    // Mismo nombre con otra fecha: por defecto se omite; se puede corregir la fecha o agregar como otra persona.
+    const eva = primera[1] as Duplicado;
+    expect(eva).toMatchObject({ tipo: 'duplicado', id: 'l2', motivo: 'otra-fecha' });
+    expect(resolverDuplicado(eva, decisionInicial(eva)).tipo).toBe('existe');
+    expect(resolverDuplicado(eva, 'unir')).toEqual({ tipo: 'actualizar', id: 'l2' });
     expect(primera[2]?.tipo).toBe('nuevo');
     const idLeo = primera[2]!.id;
     const segunda = await decidirAcciones(filas, [{ ...base, id: idLeo, nombre: 'Leo Paz', dia: 7, mes: 6, origen: 'excel', importacion: { archivo: 'a', hoja: 'x', fecha: '' } }]);
     expect(segunda[2]).toEqual({ tipo: 'actualizar', id: idLeo });
+  });
+
+  it('volver a subir la lista actualizada no duplica ni vuelve a preguntar', async () => {
+    const hoja: Hoja = { nombre: 'x', filas: [['Nombre', 'Fecha'], ['Ana Ríos', '1/2'], ['ana rios', '01/02'], ['Juan', '5/5']] };
+    const filas = marcarRepetidos(procesarCumples(hoja, 0, { nombre: 0, fecha: 1 }, null, A));
+    const primera = await decidirAcciones(filas, []);
+    expect(primera.map((a) => a?.tipo)).toEqual(['nuevo', 'duplicado', 'nuevo']);
+    const rep = primera[1] as Duplicado;
+    expect(rep.motivo).toBe('en-excel');
+    expect(decisionInicial(rep)).toBe('omitir');
+    // Se eligió "son personas diferentes": al volver a subir el mismo archivo, las dos Anas se actualizan, no se duplican.
+    const imp = { archivo: 'a', hoja: 'x', fecha: '' };
+    const guardados: Cumple[] = [
+      { ...base, id: primera[0]!.id, nombre: 'Ana Ríos', dia: 1, mes: 2, origen: 'excel', importacion: imp },
+      { ...base, id: rep.idNuevo, nombre: filas[1].nombre, dia: 1, mes: 2, origen: 'excel', importacion: imp, distintos: [primera[0]!.id] },
+      { ...base, id: primera[2]!.id, nombre: 'Juan', dia: 5, mes: 5, origen: 'excel', importacion: imp },
+    ];
+    const segunda = await decidirAcciones(filas, guardados);
+    expect(segunda.map((a) => a?.tipo)).toEqual(['existe', 'existe', 'existe']);
+    expect(segunda.map((a) => a?.id)).toEqual(guardados.map((c) => c.id));
+  });
+});
+
+describe('duplicados en los registros', () => {
+  const base: Omit<Cumple, 'id' | 'nombre' | 'dia' | 'mes'> = { parentesco: 'titular', origen: 'link', autorizaFoto: true, creado: '2026-01-01' };
+  it('avisa del mismo nombre con la misma fecha, salvo que se haya marcado que son personas diferentes', () => {
+    const a: Cumple = { ...base, id: 'a', nombre: 'Hna. María Gómez', dia: 3, mes: 4, foto: 'f.jpg' };
+    const b: Cumple = { ...base, id: 'b', nombre: 'MARIA GOMEZ', dia: 3, mes: 4, telefono: '6123', origen: 'excel', creado: '2026-02-01' };
+    const c: Cumple = { ...base, id: 'c', nombre: 'María Gómez', dia: 9, mes: 9 };
+    expect(posiblesDuplicados([a, b, c]).map((g) => g.map((x) => x.id))).toEqual([['a', 'b']]);
+    expect(posiblesDuplicados([a, { ...b, distintos: ['a'] }, c])).toEqual([]);
+    expect(mismosQue([a, b, c], { nombre: 'maría gómez', dia: 3, mes: 4 }).map((x) => x.id)).toEqual(['a', 'b']);
+    const { queda, sobra } = unirRegistros(b, a);
+    expect([queda.id, sobra.id]).toEqual(['a', 'b']);
+    expect(queda).toMatchObject({ foto: 'f.jpg', telefono: '6123' });
   });
 });
 

@@ -5,7 +5,7 @@
  */
 import type { Hoja } from '../finanzas/importar/leerArchivo';
 import { detectarFilaEncabezado, huella, normalizarNombre, numeroMes, sinTildes, sugerirMapeoCon, texto, type Celda } from '../finanzas/importar/normalizar';
-import type { Cumple } from './datos';
+import { ORIGEN_CUMPLE, type Cumple } from './datos';
 
 export type CampoCumple = 'nombre' | 'apellido' | 'fecha' | 'dia' | 'mes' | 'anio' | 'telefono' | 'familia' | 'tipo' | 'id';
 
@@ -165,6 +165,8 @@ export interface FilaCumple {
   /** Texto original de la fecha (para mostrar por qué no se entendió). */
   fechaTexto: string;
   omitida?: string;
+  /** Mismo nombre y misma fecha que una fila anterior del Excel (puede ser la misma persona o dos distintas). */
+  repetida?: boolean;
 }
 
 export function filaEncabezadoCumples(hoja: Hoja) {
@@ -237,11 +239,38 @@ export function procesarCumples(hoja: Hoja, filaEncabezado: number, mapeo: Mapeo
 /* ---------- Qué hacer con cada fila: nueva, actualizar o ya registrada ---------- */
 
 export type Accion =
-  | { tipo: 'nuevo'; id: string }
+  /** `distintoDe`: id de alguien con el mismo nombre que se marcó como otra persona. */
+  | { tipo: 'nuevo'; id: string; distintoDe?: string }
   | { tipo: 'actualizar'; id: string }
-  /** Ya se registró por el link o a mano: solo se llenan los datos que le faltan (WhatsApp, año, familia). */
+  /** La misma persona ya registrada por el link o a mano: solo se llenan los datos que le faltan (WhatsApp, año, familia). */
   | { tipo: 'completar'; id: string; campos: string[] }
-  | { tipo: 'existe'; id: string; detalle: string };
+  | { tipo: 'existe'; id: string; detalle: string }
+  /** Posible duplicado: la persona que importa elige si es la misma (unir), si son dos distintas (separar) o si lo omite. */
+  | { tipo: 'duplicado'; id: string; idNuevo: string; motivo: MotivoDuplicado; detalle: string; campos: string[] };
+
+export type MotivoDuplicado = 'misma-fecha' | 'otra-fecha' | 'en-excel';
+export type Decision = 'unir' | 'separar' | 'omitir';
+export type Duplicado = Extract<Accion, { tipo: 'duplicado' }>;
+
+/** Lo que se propone por defecto: con la misma fecha casi siempre es la misma persona; con otra fecha, mejor revisarlo. */
+export function decisionInicial(a: Duplicado): Decision {
+  return a.motivo === 'misma-fecha' ? 'unir' : 'omitir';
+}
+
+export function opcionesDuplicado(a: Duplicado): { valor: Decision; texto: string }[] {
+  const separar = { valor: 'separar' as const, texto: 'Son personas diferentes: agregar' };
+  if (a.motivo === 'misma-fecha')
+    return [{ valor: 'unir', texto: a.campos.length ? `Es la misma: unir (completa ${a.campos.join(', ')})` : 'Es la misma: unir' }, separar, { valor: 'omitir', texto: 'Omitir' }];
+  if (a.motivo === 'otra-fecha') return [{ valor: 'omitir', texto: 'Omitir (lo reviso después)' }, { valor: 'unir', texto: 'Es la misma: corregir su fecha' }, separar];
+  return [{ valor: 'omitir', texto: 'Es la misma: omitir' }, separar];
+}
+
+/** Convierte un posible duplicado en lo que de verdad se hace, según lo que se eligió. */
+export function resolverDuplicado(a: Duplicado, d: Decision): Accion {
+  if (d === 'separar') return { tipo: 'nuevo', id: a.idNuevo, ...(a.id ? { distintoDe: a.id } : {}) };
+  if (d === 'omitir' || a.motivo === 'en-excel') return { tipo: 'existe', id: a.id, detalle: 'Omitido (posible duplicado)' };
+  return a.motivo === 'otra-fecha' ? { tipo: 'actualizar', id: a.id } : { tipo: 'completar', id: a.id, campos: a.campos };
+}
 
 /** Datos que el Excel trae y el registro no tiene. */
 export function camposQueFaltan(c: Cumple, f: FilaCumple): string[] {
@@ -274,7 +303,8 @@ function sinCambios(c: Cumple, f: FilaCumple) {
 
 /**
  * Decide para cada fila válida si es nueva, si actualiza un registro (mismo ID Jeivi, o algo que ya vino de un Excel)
- * o si esa persona ya se había registrado por el link o a mano (no se toca).
+ * o si es un posible duplicado: alguien con el mismo nombre registrado por el link o a mano, o la misma fila
+ * repetida en el Excel. Volver a subir la lista actualizada nunca duplica: lo ya importado se actualiza.
  */
 export async function decidirAcciones(filas: FilaCumple[], existentes: Cumple[]): Promise<(Accion | null)[]> {
   const porId = new Map(existentes.map((c) => [c.id, c]));
@@ -284,6 +314,7 @@ export async function decidirAcciones(filas: FilaCumple[], existentes: Cumple[])
     porNombre.set(k, [...(porNombre.get(k) || []), c]);
   });
   const vistos = new Map<string, number>();
+  const repetidas = new Map<string, number>();
   const usados = new Set<string>();
   const out: (Accion | null)[] = [];
   for (const f of filas) {
@@ -292,6 +323,21 @@ export async function decidirAcciones(filas: FilaCumple[], existentes: Cumple[])
       continue;
     }
     const k = normalizarNombre(f.nombre);
+    if (f.repetida) {
+      // Id propio para la repetida (no mueve la numeración de las demás filas con ese nombre).
+      const kr = `${k}|${f.dia}|${f.mes}`;
+      const r = (repetidas.get(kr) || 0) + 1;
+      repetidas.set(kr, r);
+      const idRep = 'imp-' + (await huella(['cumple-repetida', kr, r]));
+      out.push(
+        porId.has(idRep)
+          ? sinCambios(porId.get(idRep)!, f)
+            ? { tipo: 'existe', id: idRep, detalle: 'Sin cambios' }
+            : { tipo: 'actualizar', id: idRep }
+          : { tipo: 'duplicado', id: '', idNuevo: idRep, motivo: 'en-excel', detalle: 'Aparece otra vez en el Excel con la misma fecha', campos: [] },
+      );
+      continue;
+    }
     const n = (vistos.get(k) || 0) + 1;
     vistos.set(k, n);
     const idImp = 'imp-' + (await huella(['cumple', k, n]));
@@ -304,11 +350,9 @@ export async function decidirAcciones(filas: FilaCumple[], existentes: Cumple[])
       if (!igual) accion = { tipo: 'nuevo', id: idImp };
       else if (igual.importacion) accion = { tipo: 'actualizar', id: igual.id };
       else if (igual.dia !== f.dia || igual.mes !== f.mes)
-        accion = { tipo: 'existe', id: igual.id, detalle: `Ya está registrado con otra fecha (${textoCorto(igual)}): revísalo a mano` };
-      else {
-        const campos = camposQueFaltan(igual, f);
-        accion = campos.length ? { tipo: 'completar', id: igual.id, campos } : { tipo: 'existe', id: igual.id, detalle: 'Ya está registrado igual' };
-      }
+        accion = { tipo: 'duplicado', id: igual.id, idNuevo: idImp, motivo: 'otra-fecha', detalle: `Ya está registrado(a) con otra fecha (${textoCorto(igual)})`, campos: [] };
+      else
+        accion = { tipo: 'duplicado', id: igual.id, idNuevo: idImp, motivo: 'misma-fecha', detalle: `Ya está registrado(a) con la misma fecha (${ORIGEN_CUMPLE[igual.origen] || 'registro'})`, campos: camposQueFaltan(igual, f) };
     }
     if (accion.tipo === 'actualizar' && sinCambios(porId.get(accion.id)!, f)) accion = { tipo: 'existe', id: accion.id, detalle: 'Sin cambios' };
     usados.add(accion.id);
@@ -317,13 +361,13 @@ export async function decidirAcciones(filas: FilaCumple[], existentes: Cumple[])
   return out;
 }
 
-/** La misma persona con la misma fecha dos veces en el Excel (o en dos hojas): solo cuenta la primera. */
+/** El mismo nombre con la misma fecha dos veces en el Excel (o en dos hojas): se marca para preguntar si es la misma persona. */
 export function marcarRepetidos(filas: FilaCumple[]): FilaCumple[] {
   const vistos = new Set<string>();
   return filas.map((f) => {
     if (f.omitida) return f;
     const k = `${normalizarNombre(f.nombre)}|${f.dia}|${f.mes}`;
-    if (vistos.has(k)) return { ...f, omitida: 'Repetido en el Excel' };
+    if (vistos.has(k)) return { ...f, repetida: true };
     vistos.add(k);
     return f;
   });

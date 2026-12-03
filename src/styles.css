@@ -2127,3 +2127,32 @@ tr.omitida td {
 .check-tabla input {
   width: auto;
 }
+
+/* Posibles duplicados (cumpleaños) */
+.texto-aviso {
+  color: #a16207;
+}
+.fila-duplicado td {
+  background: #fffbeb;
+}
+.decision-duplicado {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 230px;
+}
+.decision-duplicado select {
+  font-size: 0.85rem;
+}
+.duplicados .par {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0.6rem 0;
+  border-top: 1px solid #f5dc9a;
+}
+.duplicados .par:first-of-type {
+  border-top: 0;
+}

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { explicarError } from '../../lib/errores';
 import { Link, Navigate, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom';
-import { Download, FileSpreadsheet, Image as ImageIcon, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Download, FileSpreadsheet, Image as ImageIcon, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Layout } from '../../core/Layout';
 import { Cargando } from '../../core/Cargando';
 import { GestorEnlaces } from '../../core/GestorEnlaces';
 import { moduloPorId } from '../../core/modulos';
-import { borrarDoc, escucharColeccion, guardarDoc } from '../../lib/datos';
+import { borrarDoc, ejecutarLote, escucharColeccion, guardarDoc } from '../../lib/datos';
 import { nuevoId } from '../../lib/enlaces';
 import { guardarFoto } from '../../lib/fotos';
 import { hoyISO } from '../../lib/fechas';
@@ -15,7 +15,7 @@ import { limpiarTelefono, numeroWhatsApp } from '../lectura/suscriptores';
 import { BannerCumple } from './BannerCumple';
 import { AvisoEncargo, Encargos, marcarFelicitado, useEncargos } from './Encargos';
 import { ImportarCumples, exportarCumples } from './ImportarCumples';
-import { MESES, ORIGEN_CUMPLE, RUTA_CUMPLES, diasParaCumple, edadQueCumple, mensajeFelicitacion, textoFecha, type Cumple } from './datos';
+import { MESES, ORIGEN_CUMPLE, RUTA_CUMPLES, diasParaCumple, edadQueCumple, mensajeFelicitacion, mismosQue, posiblesDuplicados, textoFecha, unirRegistros, type Cumple } from './datos';
 
 const modulo = moduloPorId('cumpleanos')!;
 
@@ -200,8 +200,10 @@ function Calendario({ lista }: { lista: Cumple[] }) {
   );
 }
 
-function FormCumple({ inicial, alTerminar }: { inicial?: Cumple; alTerminar: () => void }) {
+function FormCumple({ inicial, lista, alTerminar, alEditar }: { inicial?: Cumple; lista: Cumple[]; alTerminar: () => void; alEditar: (c: Cumple) => void }) {
   const { perfil } = useSesion();
+  /** Registros con el mismo nombre y fecha encontrados al guardar: hay que confirmar si son otras personas. */
+  const [parecidos, setParecidos] = useState<Cumple[]>([]);
   const [nombre, setNombre] = useState(inicial?.nombre || '');
   const [dia, setDia] = useState(inicial ? String(inicial.dia) : '');
   const [mes, setMes] = useState(inicial ? String(inicial.mes) : '');
@@ -212,6 +214,8 @@ function FormCumple({ inicial, alTerminar }: { inicial?: Cumple; alTerminar: () 
   const [foto, setFoto] = useState(inicial?.foto || '');
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
+  // Si cambian el nombre o la fecha, se vuelve a revisar si hay duplicados.
+  useEffect(() => setParecidos([]), [nombre, dia, mes]);
 
   async function subirFoto(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -232,7 +236,17 @@ function FormCumple({ inicial, alTerminar }: { inicial?: Cumple; alTerminar: () 
     const d = Number(dia);
     const m = Number(mes);
     if (!nombre.trim() || !(d >= 1 && d <= 31) || !(m >= 1 && m <= 12)) return setError('Nombre, día y mes son obligatorios.');
+    // ¿Ya hay alguien con el mismo nombre y la misma fecha? Se pregunta antes de guardar.
+    const mismos = mismosQue(lista, { id: inicial?.id, nombre, dia: d, mes: m, distintos: inicial?.distintos });
+    const sinConfirmar = mismos.filter((c) => !parecidos.some((p) => p.id === c.id));
+    if (sinConfirmar.length) {
+      setParecidos(mismos);
+      return setError('');
+    }
+    const distintos = [...new Set([...(inicial?.distintos || []), ...mismos.map((c) => c.id)])];
+    const { id: _id, ...anterior } = inicial || ({} as Partial<Cumple>);
     const datos: Omit<Cumple, 'id'> = {
+      ...anterior,
       nombre: nombre.trim(),
       dia: d,
       mes: m,
@@ -246,6 +260,7 @@ function FormCumple({ inicial, alTerminar }: { inicial?: Cumple; alTerminar: () 
       enlace: inicial?.enlace || '',
       autorizaFoto: inicial?.autorizaFoto ?? true,
       creado: inicial?.creado || new Date().toISOString(),
+      ...(distintos.length ? { distintos } : {}),
     };
     await guardarDoc(`${RUTA_CUMPLES}/${inicial?.id || nuevoId(16)}`, datos, false);
     alTerminar();
@@ -305,9 +320,28 @@ function FormCumple({ inicial, alTerminar }: { inicial?: Cumple; alTerminar: () 
           <input value={telefono} onChange={(e) => setTelefono(e.target.value)} inputMode="tel" />
         </label>
       </div>
+      {parecidos.length > 0 && (
+        <div className="aviso pila">
+          <strong className="con-icono">
+            <AlertTriangle size={18} /> Posible duplicado
+          </strong>
+          <span>
+            Ya está registrado(a) con el mismo nombre y la misma fecha:{' '}
+            {parecidos.map((c) => `${c.nombre} (${textoFecha(c)}${c.familia ? `, ${c.familia}` : ''}, ${ORIGEN_CUMPLE[c.origen] || 'registro'})`).join('; ')}.
+          </span>
+          <div className="acciones">
+            <button type="button" className="boton" onClick={() => alEditar(parecidos[0])}>
+              Es la misma persona: abrir su registro
+            </button>
+            <button className="boton primario" disabled={ocupado}>
+              Son personas diferentes: guardar
+            </button>
+          </div>
+        </div>
+      )}
       {error && <div className="error">{error}</div>}
       <div className="acciones">
-        <button className="boton primario" disabled={ocupado}>
+        <button className="boton primario" disabled={ocupado || parecidos.length > 0}>
           Guardar
         </button>
         <button type="button" className="boton" onClick={alTerminar}>
@@ -327,9 +361,12 @@ function Registros({ lista }: { lista: Cumple[] }) {
     .sort((a, b) => a.mes - b.mes || a.dia - b.dia);
 
 
-  if (editando) return <FormCumple inicial={editando === 'nuevo' ? undefined : editando} alTerminar={() => setEditando(null)} />;
+  if (editando)
+    return <FormCumple key={editando === 'nuevo' ? 'nuevo' : editando.id} inicial={editando === 'nuevo' ? undefined : editando} lista={lista} alTerminar={() => setEditando(null)} alEditar={setEditando} />;
 
   return (
+    <div className="pila">
+    <Duplicados lista={lista} />
     <section className="tarjeta">
       <div className="fila-entre">
         <div>
@@ -404,6 +441,80 @@ function Registros({ lista }: { lista: Cumple[] }) {
           </tbody>
         </table>
       </div>
+    </section>
+    </div>
+  );
+}
+
+/** Aviso de personas con el mismo nombre y la misma fecha (p. ej. alguien que se registró por el link y también venía en el Excel). */
+function Duplicados({ lista }: { lista: Cumple[] }) {
+  const { puede } = useSesion();
+  const [error, setError] = useState('');
+  const grupos = posiblesDuplicados(lista);
+  if (!grupos.length) return null;
+
+  async function unir(g: Cumple[]) {
+    setError('');
+    try {
+      let queda = g[0];
+      const sobran: Cumple[] = [];
+      for (const c of g.slice(1)) {
+        const r = unirRegistros(queda, c);
+        queda = r.queda;
+        sobran.push(r.sobra);
+      }
+      const { id, ...datos } = queda;
+      await ejecutarLote(
+        [{ tipo: 'guardar', ruta: `${RUTA_CUMPLES}/${id}`, data: datos }, ...sobran.filter((s) => s.id !== id).map((s) => ({ tipo: 'borrar' as const, ruta: `${RUTA_CUMPLES}/${s.id}` }))],
+        undefined,
+        `Cumpleaños: unir registros de ${queda.nombre}`,
+      );
+    } catch (err) {
+      setError(explicarError(err));
+    }
+  }
+
+  async function sonDiferentes(g: Cumple[]) {
+    setError('');
+    try {
+      for (const c of g) {
+        const otros = g.filter((x) => x.id !== c.id).map((x) => x.id);
+        await guardarDoc(`${RUTA_CUMPLES}/${c.id}`, { distintos: [...new Set([...(c.distintos || []), ...otros])] });
+      }
+    } catch (err) {
+      setError(explicarError(err));
+    }
+  }
+
+  return (
+    <section className="tarjeta aviso duplicados">
+      <h2 className="con-icono">
+        <AlertTriangle size={20} /> Posibles duplicados ({grupos.length})
+      </h2>
+      <p className="pequeno">Mismo nombre y misma fecha. Si es la misma persona, únelos (se queda el registro más completo, con su foto); si son personas diferentes, márcalo y no se vuelve a avisar.</p>
+      {grupos.map((g) => (
+        <div key={g.map((c) => c.id).join('-')} className="par">
+          <div>
+            <strong>{g[0].nombre}</strong> · {textoFecha(g[0])}
+            <div className="pequeno">
+              {g.map((c) => [ORIGEN_CUMPLE[c.origen] || 'Registro', c.familia, c.telefono, c.foto ? 'con foto' : ''].filter(Boolean).join(', ')).join('  |  ')}
+            </div>
+          </div>
+          <div className="acciones">
+            {puede('pastor') ? (
+              <button className="boton pequeno" onClick={() => confirm(`¿Unir los ${g.length} registros de ${g[0].nombre} en uno solo?`) && unir(g)}>
+                Es la misma: unir
+              </button>
+            ) : (
+              <span className="pequeno">Unir: lo hace un pastor</span>
+            )}
+            <button className="boton pequeno" onClick={() => sonDiferentes(g)}>
+              Son personas diferentes
+            </button>
+          </div>
+        </div>
+      ))}
+      {error && <div className="error">{error}</div>}
     </section>
   );
 }
