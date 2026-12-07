@@ -22,9 +22,9 @@ export function AdminLectura() {
   return (
     <div className="pila">
       <AjusteDia />
-      {puede('pastor') && <Ciclos />}
-      {puede('pastor') && <Textos />}
-      {puede('pastor') && <BancoImagenes />}
+      {puede('lider') && <Ciclos />}
+      {puede('lider') && <Textos />}
+      {puede('lider') && <BancoImagenes />}
     </div>
   );
 }

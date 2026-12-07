@@ -98,7 +98,7 @@ export function SuscriptoresLectura() {
                     <input type="checkbox" checked={s.activo} onChange={(e) => guardarDoc(`${RUTA_SUSCRIPTORES}/${s.id}`, { activo: e.target.checked })} />
                   </td>
                   <td>
-                    {puede('pastor') && (
+                    {puede('lider') && (
                       <button className="icono-boton peligro" title="Eliminar" onClick={() => confirm(`¿Eliminar a ${s.nombre}?`) && borrarDoc(`${RUTA_SUSCRIPTORES}/${s.id}`)}>
                         <Trash2 size={15} />
                       </button>

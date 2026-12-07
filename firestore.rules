@@ -116,17 +116,17 @@ service cloud.firestore {
       }
 
       // ----- Lectura Bíblica -----
+      // Líderes y diáconos son los encargados de Lectura: administran ciclos, textos y banco de imágenes.
       match /lectura/config {
         allow read: if true;
-        allow write: if equipo(ig, 80);
+        allow write: if equipo(ig, 30);
       }
       match /lecturaAjustes/{dia} {
         allow read: if true;
         allow write: if equipo(ig, 30);
       }
       match /suscriptores/{id} {
-        allow read, update: if equipo(ig, 30);
-        allow delete: if equipo(ig, 80);
+        allow read, update, delete: if equipo(ig, 30);
         allow create: if equipo(ig, 30) || (
           request.resource.data.keys().hasOnly(['nombre', 'email', 'whatsapp', 'enlace', 'activo', 'creado', 'temas'])
           && (enlaceValido(ig, request.resource.data.enlace, 'lectura') || enlaceValido(ig, request.resource.data.enlace, 'anuncios'))
@@ -150,9 +150,9 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hechos', 'estado', 'actualizado'])
         );
       }
+      // Líderes y diáconos son los encargados de Cumpleaños: editan, borran y unen duplicados.
       match /cumpleanos/{id} {
-        allow read, update: if equipo(ig, 30);
-        allow delete: if equipo(ig, 80);
+        allow read, update, delete: if equipo(ig, 30);
         allow create: if equipo(ig, 30) || (
           request.resource.data.keys().hasOnly(['nombre', 'dia', 'mes', 'anio', 'foto', 'telefono', 'familia', 'grupo',
                                                 'parentesco', 'origen', 'enlace', 'autorizaFoto', 'creado'])

@@ -423,7 +423,7 @@ function Registros({ lista }: { lista: Cumple[] }) {
                   <button className="icono-boton" title="Editar" onClick={() => setEditando(c)}>
                     <Pencil size={15} />
                   </button>
-                  {puede('pastor') && (
+                  {puede('lider') && (
                     <button className="icono-boton peligro" title="Eliminar" onClick={() => confirm(`¿Eliminar a ${c.nombre}?`) && borrarDoc(`${RUTA_CUMPLES}/${c.id}`)}>
                       <Trash2 size={15} />
                     </button>
@@ -501,12 +501,12 @@ function Duplicados({ lista }: { lista: Cumple[] }) {
             </div>
           </div>
           <div className="acciones">
-            {puede('pastor') ? (
+            {puede('lider') ? (
               <button className="boton pequeno" onClick={() => confirm(`¿Unir los ${g.length} registros de ${g[0].nombre} en uno solo?`) && unir(g)}>
                 Es la misma: unir
               </button>
             ) : (
-              <span className="pequeno">Unir: lo hace un pastor</span>
+              <span className="pequeno">Unir: lo hace un líder, diácono o pastor</span>
             )}
             <button className="boton pequeno" onClick={() => sonDiferentes(g)}>
               Son personas diferentes
