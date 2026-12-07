@@ -237,7 +237,8 @@ export function ImportarCumples({ lista }: { lista: Cumple[] }) {
           importacion,
         };
       } else {
-        data = { ...previo, ...datosActualizados(antes, f), ...(previo.importacion ? { importacion } : {}) };
+        // Queda ligado a este Excel: al volver a subirlo se actualiza sin preguntar.
+        data = { ...previo, ...datosActualizados(antes, f), importacion };
       }
       ops.push({ tipo: 'guardar', ruta: `${RUTA_CUMPLES}/${a.id}`, data });
     });
@@ -402,7 +403,7 @@ export function ImportarCumples({ lista }: { lista: Cumple[] }) {
             <div className="aviso con-icono">
               <AlertTriangle size={18} />
               <span>
-                Hay {duplicados} posible{duplicados === 1 ? '' : 's'} duplicado{duplicados === 1 ? '' : 's'}: personas con el mismo nombre que ya están registradas o que
+                Hay {duplicados} posible{duplicados === 1 ? '' : 's'} duplicado{duplicados === 1 ? '' : 's'}: personas con el mismo nombre (o escrito parecido) que ya están registradas o que
                 aparecen dos veces en el archivo. En la columna “Qué pasa” elige en cada una si es la misma persona (unir), si son personas diferentes
                 (agregar) u omitirla.
               </span>

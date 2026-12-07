@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Hoja } from '../finanzas/importar/leerArchivo';
-import { mismosQue, posiblesDuplicados, unirRegistros, type Cumple } from './datos';
+import { mismosQue, nombresParecidos, posiblesDuplicados, unirRegistros, type Cumple } from './datos';
 import { arreglarNombre, decidirAcciones, decisionInicial, filaEncabezadoCumples, marcarRepetidos, mesDeHoja, parsearCumple, procesarCumples, resolverDuplicado, sugerirMapeoCumples, type Duplicado } from './importarDatos';
 
 const A = 2026;
@@ -150,5 +150,46 @@ describe('nombreDeSaludo', () => {
     expect(nombreDeSaludo('Tía Marcela')).toBe('Tía Marcela');
     expect(nombreDeSaludo('Pastora Eliza')).toBe('Pastora Eliza');
     expect(nombreDeSaludo('Pastor')).toBe('Pastor');
+  });
+});
+
+describe('nombres escritos distinto en la lista actualizada', () => {
+  const base: Omit<Cumple, 'id' | 'nombre' | 'dia' | 'mes'> = { parentesco: 'titular', origen: 'excel', autorizaFoto: true, creado: '2026-01-01' };
+  it('reconoce el mismo nombre con o sin segundo apellido, tilde, "Hna." u error de dedo', () => {
+    expect(nombresParecidos('María Gómez', 'Maria Jose Gomez Perez')).toBe(true);
+    expect(nombresParecidos('Hna. Ana Ríos', 'ana rios')).toBe(true);
+    expect(nombresParecidos('Luis Rodriguez', 'Luis Rodrigues')).toBe(true);
+    expect(nombresParecidos('Gómez María', 'María Gómez')).toBe(true);
+    expect(nombresParecidos('Ana', 'Ana Castillo')).toBe(true);
+    expect(nombresParecidos('Ana Ríos', 'Ana Castillo')).toBe(false);
+    expect(nombresParecidos('Juan Pérez', 'Juana Pérez')).toBe(false);
+    expect(nombresParecidos('Castillo', 'Ana Castillo')).toBe(false);
+  });
+
+  it('no duplica a quien en el Excel nuevo viene con el nombre escrito distinto', async () => {
+    const imp = { archivo: 'a', hoja: 'x', fecha: '' };
+    const guardados: Cumple[] = [
+      { ...base, id: 'imp-1', nombre: 'Maria Gomez', dia: 3, mes: 4, importacion: imp },
+      { ...base, id: 'l1', nombre: 'Hna. Rosa Díaz', dia: 7, mes: 7, origen: 'link', telefono: '' },
+    ];
+    const hoja: Hoja = { nombre: 'x', filas: [['Nombre', 'Fecha', 'WhatsApp'], ['María José Gómez', '3/4', ''], ['Rosa Díaz', '7/7', '6000-1111'], ['Rosa Díaz', '9/9', '']] };
+    const filas = marcarRepetidos(procesarCumples(hoja, 0, { nombre: 0, fecha: 1, telefono: 2 }, null, A));
+    const acc = await decidirAcciones(filas, guardados);
+    // María: misma fecha y nombre parecido → se pregunta, y por defecto se une (queda el nombre del Excel).
+    const maria = acc[0] as Duplicado;
+    expect(maria).toMatchObject({ tipo: 'duplicado', id: 'imp-1', motivo: 'nombre-parecido' });
+    expect(resolverDuplicado(maria, decisionInicial(maria))).toEqual({ tipo: 'actualizar', id: 'imp-1' });
+    // Rosa: con "Hna." en la app y sin él en el Excel es el mismo nombre.
+    expect(acc[1]).toMatchObject({ tipo: 'duplicado', id: 'l1', motivo: 'misma-fecha', campos: ['WhatsApp'] });
+    // Otra Rosa Díaz con otra fecha: es otra persona, se agrega.
+    expect(acc[2]?.tipo).toBe('nuevo');
+  });
+
+  it('en Registros agrupa los de la misma fecha con el nombre parecido', () => {
+    const a: Cumple = { ...base, id: 'a', nombre: 'Maria Gomez', dia: 3, mes: 4 };
+    const b: Cumple = { ...base, id: 'b', nombre: 'María José Gómez', dia: 3, mes: 4 };
+    const c: Cumple = { ...base, id: 'c', nombre: 'Pedro Gómez', dia: 3, mes: 4 };
+    expect(posiblesDuplicados([a, b, c]).map((g) => g.map((x) => x.id))).toEqual([['a', 'b']]);
+    expect(mismosQue([a, c], { nombre: 'María José Gómez', dia: 3, mes: 4 }).map((x) => x.id)).toEqual(['a']);
   });
 });

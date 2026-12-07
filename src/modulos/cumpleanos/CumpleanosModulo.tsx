@@ -326,7 +326,7 @@ function FormCumple({ inicial, lista, alTerminar, alEditar }: { inicial?: Cumple
             <AlertTriangle size={18} /> Posible duplicado
           </strong>
           <span>
-            Ya está registrado(a) con el mismo nombre y la misma fecha:{' '}
+            Ya está registrado(a) con la misma fecha y el nombre igual o parecido:{' '}
             {parecidos.map((c) => `${c.nombre} (${textoFecha(c)}${c.familia ? `, ${c.familia}` : ''}, ${ORIGEN_CUMPLE[c.origen] || 'registro'})`).join('; ')}.
           </span>
           <div className="acciones">
@@ -491,11 +491,11 @@ function Duplicados({ lista }: { lista: Cumple[] }) {
       <h2 className="con-icono">
         <AlertTriangle size={20} /> Posibles duplicados ({grupos.length})
       </h2>
-      <p className="pequeno">Mismo nombre y misma fecha. Si es la misma persona, únelos (se queda el registro más completo, con su foto); si son personas diferentes, márcalo y no se vuelve a avisar.</p>
+      <p className="pequeno">Misma fecha y el nombre igual o escrito parecido (con o sin segundo apellido, sin tilde, con un error de dedo…). Si es la misma persona, únelos (se queda el registro más completo, con su foto); si son personas diferentes, márcalo y no se vuelve a avisar.</p>
       {grupos.map((g) => (
         <div key={g.map((c) => c.id).join('-')} className="par">
           <div>
-            <strong>{g[0].nombre}</strong> · {textoFecha(g[0])}
+            <strong>{[...new Set(g.map((c) => c.nombre))].join(' / ')}</strong> · {textoFecha(g[0])}
             <div className="pequeno">
               {g.map((c) => [ORIGEN_CUMPLE[c.origen] || 'Registro', c.familia, c.telefono, c.foto ? 'con foto' : ''].filter(Boolean).join(', ')).join('  |  ')}
             </div>

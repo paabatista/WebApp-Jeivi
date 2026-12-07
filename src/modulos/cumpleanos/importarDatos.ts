@@ -5,7 +5,7 @@
  */
 import type { Hoja } from '../finanzas/importar/leerArchivo';
 import { detectarFilaEncabezado, huella, normalizarNombre, numeroMes, sinTildes, sugerirMapeoCon, texto, type Celda } from '../finanzas/importar/normalizar';
-import { ORIGEN_CUMPLE, type Cumple } from './datos';
+import { claveNombre, nombresParecidos, ORIGEN_CUMPLE, type Cumple } from './datos';
 
 export type CampoCumple = 'nombre' | 'apellido' | 'fecha' | 'dia' | 'mes' | 'anio' | 'telefono' | 'familia' | 'tipo' | 'id';
 
@@ -248,19 +248,21 @@ export type Accion =
   /** Posible duplicado: la persona que importa elige si es la misma (unir), si son dos distintas (separar) o si lo omite. */
   | { tipo: 'duplicado'; id: string; idNuevo: string; motivo: MotivoDuplicado; detalle: string; campos: string[] };
 
-export type MotivoDuplicado = 'misma-fecha' | 'otra-fecha' | 'en-excel';
+export type MotivoDuplicado = 'misma-fecha' | 'nombre-parecido' | 'otra-fecha' | 'en-excel';
 export type Decision = 'unir' | 'separar' | 'omitir';
 export type Duplicado = Extract<Accion, { tipo: 'duplicado' }>;
 
 /** Lo que se propone por defecto: con la misma fecha casi siempre es la misma persona; con otra fecha, mejor revisarlo. */
 export function decisionInicial(a: Duplicado): Decision {
-  return a.motivo === 'misma-fecha' ? 'unir' : 'omitir';
+  return a.motivo === 'misma-fecha' || a.motivo === 'nombre-parecido' ? 'unir' : 'omitir';
 }
 
 export function opcionesDuplicado(a: Duplicado): { valor: Decision; texto: string }[] {
   const separar = { valor: 'separar' as const, texto: 'Son personas diferentes: agregar' };
   if (a.motivo === 'misma-fecha')
     return [{ valor: 'unir', texto: a.campos.length ? `Es la misma: unir (completa ${a.campos.join(', ')})` : 'Es la misma: unir' }, separar, { valor: 'omitir', texto: 'Omitir' }];
+  if (a.motivo === 'nombre-parecido')
+    return [{ valor: 'unir', texto: a.campos.length ? `Es la misma: unir (queda el nombre del Excel y completa ${a.campos.join(', ')})` : 'Es la misma: unir (queda el nombre del Excel)' }, separar, { valor: 'omitir', texto: 'Omitir' }];
   if (a.motivo === 'otra-fecha') return [{ valor: 'omitir', texto: 'Omitir (lo reviso después)' }, { valor: 'unir', texto: 'Es la misma: corregir su fecha' }, separar];
   return [{ valor: 'omitir', texto: 'Es la misma: omitir' }, separar];
 }
@@ -269,7 +271,7 @@ export function opcionesDuplicado(a: Duplicado): { valor: Decision; texto: strin
 export function resolverDuplicado(a: Duplicado, d: Decision): Accion {
   if (d === 'separar') return { tipo: 'nuevo', id: a.idNuevo, ...(a.id ? { distintoDe: a.id } : {}) };
   if (d === 'omitir' || a.motivo === 'en-excel') return { tipo: 'existe', id: a.id, detalle: 'Omitido (posible duplicado)' };
-  return a.motivo === 'otra-fecha' ? { tipo: 'actualizar', id: a.id } : { tipo: 'completar', id: a.id, campos: a.campos };
+  return a.motivo === 'otra-fecha' || a.motivo === 'nombre-parecido' ? { tipo: 'actualizar', id: a.id } : { tipo: 'completar', id: a.id, campos: a.campos };
 }
 
 /** Datos que el Excel trae y el registro no tiene. */
@@ -308,9 +310,10 @@ function sinCambios(c: Cumple, f: FilaCumple) {
  */
 export async function decidirAcciones(filas: FilaCumple[], existentes: Cumple[]): Promise<(Accion | null)[]> {
   const porId = new Map(existentes.map((c) => [c.id, c]));
+  // Se compara sin tildes, mayúsculas ni "Hna."/"Hno." (en la app pueden estar guardados así).
   const porNombre = new Map<string, Cumple[]>();
   existentes.forEach((c) => {
-    const k = normalizarNombre(c.nombre);
+    const k = claveNombre(c.nombre);
     porNombre.set(k, [...(porNombre.get(k) || []), c]);
   });
   const vistos = new Map<string, number>();
@@ -345,9 +348,21 @@ export async function decidirAcciones(filas: FilaCumple[], existentes: Cumple[])
     if (f.idJeivi && porId.has(f.idJeivi)) accion = { tipo: 'actualizar', id: f.idJeivi };
     else if (porId.has(idImp)) accion = { tipo: 'actualizar', id: idImp };
     else {
-      const mismos = (porNombre.get(k) || []).filter((c) => !usados.has(c.id));
+      const mismos = (porNombre.get(claveNombre(f.nombre)) || []).filter((c) => !usados.has(c.id));
       const igual = mismos.find((c) => c.dia === f.dia && c.mes === f.mes) || mismos[0];
-      if (!igual) accion = { tipo: 'nuevo', id: idImp };
+      // Nadie con ese nombre exacto: ¿alguien con la misma fecha y el nombre escrito parecido?
+      // (en la lista actualizada le agregaron el segundo apellido, le quitaron la tilde, un error de dedo…)
+      const parecido = igual ? undefined : existentes.find((c) => !usados.has(c.id) && c.dia === f.dia && c.mes === f.mes && nombresParecidos(c.nombre, f.nombre));
+      if (parecido)
+        accion = {
+          tipo: 'duplicado',
+          id: parecido.id,
+          idNuevo: idImp,
+          motivo: 'nombre-parecido',
+          detalle: `Se parece a “${parecido.nombre}”, con la misma fecha (${ORIGEN_CUMPLE[parecido.origen] || 'registro'})`,
+          campos: camposQueFaltan(parecido, f),
+        };
+      else if (!igual) accion = { tipo: 'nuevo', id: idImp };
       else if (igual.importacion) accion = { tipo: 'actualizar', id: igual.id };
       else if (igual.dia !== f.dia || igual.mes !== f.mes)
         accion = { tipo: 'duplicado', id: igual.id, idNuevo: idImp, motivo: 'otra-fecha', detalle: `Ya está registrado(a) con otra fecha (${textoCorto(igual)})`, campos: [] };

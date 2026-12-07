@@ -79,21 +79,80 @@ export function claveNombre(nombre: string) {
 
 const sonDistintos = (a: Cumple, b: Cumple) => !!(a.distintos?.includes(b.id) || b.distintos?.includes(a.id));
 
-/** Personas con el mismo nombre y la misma fecha que nadie ha marcado como personas diferentes. */
-export function posiblesDuplicados(lista: Cumple[]): Cumple[][] {
-  const grupos = new Map<string, Cumple[]>();
-  for (const c of lista) {
-    const k = `${claveNombre(c.nombre)}|${c.dia}|${c.mes}`;
-    grupos.set(k, [...(grupos.get(k) || []), c]);
+/** Distancia de edición (letras cambiadas, de más o de menos). */
+function distancia(a: string, b: string) {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
   }
-  return [...grupos.values()].filter((g) => g.length > 1 && g.some((a, i) => g.slice(i + 1).some((b) => !sonDistintos(a, b))));
+  return prev[b.length];
 }
 
-/** Registros con el mismo nombre y fecha que `datos` (sin contarse a sí mismo ni a los ya marcados como otra persona). */
+/** Misma palabra o con un error de dedo ("Rodriguez" / "Rodrigues"); las cortas tienen que ser iguales. */
+const palabraParecida = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 5 && distancia(a, b) <= 1);
+
+/**
+ * ¿Pueden ser la misma persona escrita distinto? Mismo nombre sin tildes ni "Hna.", con o sin segundo nombre o
+ * apellido ("María Gómez" / "María José Gómez Pérez"), en otro orden o con un error de dedo.
+ * Se usa solo junto con la misma fecha de cumpleaños, así que no hace falta ser más estricto.
+ */
+export function nombresParecidos(a: string, b: string) {
+  const ka = claveNombre(a);
+  const kb = claveNombre(b);
+  if (!ka || !kb) return false;
+  if (ka === kb || ka.replace(/ /g, '') === kb.replace(/ /g, '')) return true;
+  const pa = ka.split(' ');
+  const pb = kb.split(' ');
+  const [corto, largo] = pa.length <= pb.length ? [pa, pb] : [pb, pa];
+  // Todas las palabras del nombre más corto están en el otro (si es una sola, tiene que ser el primer nombre).
+  const libres = [...largo];
+  const todas = corto.every((p) => {
+    const i = libres.findIndex((q) => palabraParecida(p, q));
+    if (i < 0) return false;
+    libres.splice(i, 1);
+    return true;
+  });
+  if (!todas) return false;
+  return corto.length >= 2 || palabraParecida(corto[0], largo[0]);
+}
+
+/**
+ * Personas con la misma fecha y el mismo nombre (o escrito parecido) que nadie ha marcado como personas diferentes.
+ * Cada grupo tiene al menos dos registros.
+ */
+export function posiblesDuplicados(lista: Cumple[]): Cumple[][] {
+  const porFecha = new Map<string, Cumple[]>();
+  for (const c of lista) porFecha.set(`${c.dia}|${c.mes}`, [...(porFecha.get(`${c.dia}|${c.mes}`) || []), c]);
+  const grupos: Cumple[][] = [];
+  for (const mismos of porFecha.values()) {
+    if (mismos.length < 2) continue;
+    // Se juntan en grupos los que se parecen entre sí (si A~B y B~C, van los tres juntos).
+    const padre = mismos.map((_, i) => i);
+    const raiz = (i: number): number => (padre[i] === i ? i : (padre[i] = raiz(padre[i])));
+    mismos.forEach((a, i) =>
+      mismos.slice(i + 1).forEach((b, j) => {
+        if (!sonDistintos(a, b) && nombresParecidos(a.nombre, b.nombre)) padre[raiz(i + 1 + j)] = raiz(i);
+      }),
+    );
+    const porRaiz = new Map<number, Cumple[]>();
+    mismos.forEach((c, i) => porRaiz.set(raiz(i), [...(porRaiz.get(raiz(i)) || []), c]));
+    grupos.push(...[...porRaiz.values()].filter((g) => g.length > 1));
+  }
+  return grupos;
+}
+
+/** Registros con el mismo nombre (o parecido) y la misma fecha que `datos` (sin contarse a sí mismo ni a los ya marcados como otra persona). */
 export function mismosQue(lista: Cumple[], datos: Pick<Cumple, 'nombre' | 'dia' | 'mes'> & { id?: string; distintos?: string[] }): Cumple[] {
-  const k = claveNombre(datos.nombre);
   return lista.filter(
-    (c) => c.id !== datos.id && claveNombre(c.nombre) === k && c.dia === datos.dia && c.mes === datos.mes && !datos.distintos?.includes(c.id) && !(datos.id && c.distintos?.includes(datos.id)),
+    (c) =>
+      c.id !== datos.id &&
+      c.dia === datos.dia &&
+      c.mes === datos.mes &&
+      nombresParecidos(c.nombre, datos.nombre) &&
+      !datos.distintos?.includes(c.id) &&
+      !(datos.id && c.distintos?.includes(datos.id)),
   );
 }
 
