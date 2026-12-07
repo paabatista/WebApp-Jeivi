@@ -94,6 +94,17 @@ describe('formato calendario', () => {
       '3 de agosto KRISTEL',
     ]);
   });
+
+  it('varias personas escritas en la misma celda (otra línea con Enter) no se juntan en una', () => {
+    const multi = (...lineas: string[]) => `<w:tc><w:tcPr/>${lineas.map(p).join('')}</w:tc>`;
+    const fila = (a: string, b: string) => `<w:tr>${celda(a)}${celda(b)}</w:tr>`;
+    const lista = tbl(`<w:tr>${multi('3', '8')}${multi('KRISTEL', 'EITAN')}</w:tr>`, `<w:tr>${multi('16')}${multi('PASTORA CARMEN', 'TIO ANDRES')}</w:tr>`, tr('27', 'GABRIELA'));
+    const hojas = hojasDeWord(doc(tbl(fila(calendario('AGOSTO 26'), lista))));
+    expect(hojas[0].filas.slice(1).map((f) => `${f[1]} ${f[0]}`)).toEqual(['3 de agosto KRISTEL', '8 de agosto EITAN', '16 de agosto PASTORA CARMEN', '16 de agosto TIO ANDRES', '27 de agosto GABRIELA']);
+    // También en una tabla normal Nombre | Fecha.
+    const normal = hojasDeWord(doc(tbl(tr('Nombre', 'Fecha'), `<w:tr>${multi('Ana Ríos', 'Luis Mora')}${multi('1/2', '5/6')}</w:tr>`)));
+    expect(normal[0].filas).toEqual([['Nombre', 'Fecha'], ['Ana Ríos', '1/2'], ['Luis Mora', '5/6']]);
+  });
 });
 
 describe('leerWord', () => {

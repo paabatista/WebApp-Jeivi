@@ -122,6 +122,21 @@ const textoNodos = (n: Nodo[]): string =>
     .join(' ');
 const filasDeTabla = (t: Tabla): Celda[][] => t.filas.map((f) => f.map(textoNodos));
 
+/** Líneas de una celda (cada Enter dentro de la celda es otra línea). */
+const lineasCelda = (n: Nodo[]): string[] => n.flatMap((x) => (x.tipo === 'p' ? x.lineas : [textoNodos([x])])).filter(Boolean);
+
+/**
+ * Una fila de tabla puede traer varias personas si escribieron otra línea dentro de la misma celda
+ * ("3 ⏎ 8" | "KRISTEL ⏎ EITAN"): se separa en una fila por línea. Si una celda tiene menos líneas
+ * (un solo día para dos nombres), se repite su última línea.
+ */
+function filasPorLinea(fila: Nodo[][]): string[][] {
+  const celdas = fila.map(lineasCelda);
+  const max = Math.max(0, ...celdas.map((c) => c.length));
+  if (max <= 1) return [fila.map(textoNodos)];
+  return Array.from({ length: max }, (_, k) => celdas.map((c) => (c.length ? c[Math.min(k, c.length - 1)] : '')));
+}
+
 /* ---------- Formato calendario: cajitas con el calendario del mes y al lado la lista "día | nombre" ---------- */
 
 const DIA_SEMANA = /^(d|l|m|mi|x|j|v|s|do|lu|ma|mie|ju|vi|sa|dom|lun|mar|mie|jue|vie|sab)\.?$/;
@@ -175,9 +190,11 @@ function piezas(nodos: Nodo[]): Pieza[] {
       }
       n.filas.forEach((fila, i) => {
         if (esHoja(n)) {
-          // Lista "día | nombre" (o "nombre | fecha"): una persona por fila.
-          const celdas = fila.map(textoNodos).filter(Boolean);
-          if (celdas.length) persona(celdas, [...ruta, { tabla: id, fila: i, celda: 0 }]);
+          // Lista "día | nombre" (o "nombre | fecha"): una persona por fila (o por línea, si hay varias en la celda).
+          for (const linea of filasPorLinea(fila)) {
+            const celdas = linea.filter(Boolean);
+            if (celdas.length) persona(celdas, [...ruta, { tabla: id, fila: i, celda: 0 }]);
+          }
         } else fila.forEach((c, j) => recorrer(c, [...ruta, { tabla: id, fila: i, celda: j }]));
       });
     }
@@ -307,7 +324,7 @@ export function hojasDeWord(xml: string): Hoja[] {
     if (fila) lineas.push(fila);
   }
   tablasHoja.forEach((t, i) => {
-    const filas = filasDeTabla(t);
+    const filas: Celda[][] = t.filas.flatMap(filasPorLinea);
     if (filas.some((f) => f.some((c) => c))) hojas.push({ nombre: `Tabla ${i + 1}`, filas });
   });
   // El texto cuenta como lista si al menos 2 líneas traen fecha o día.
