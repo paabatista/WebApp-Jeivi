@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Reglas de seguridad de Jeivi. Todo lo que no está permitido aquí queda DENEGADO.
+// Reglas de seguridad de JEIVI. Todo lo que no está permitido aquí queda DENEGADO.
 // Usuarios (solo el equipo, por invitación): superadmin(100) > pastor(80) > diacono(50) > lider(30) > pendiente/sin acceso(10).
 // Los líderes solo usan Lectura, Cumpleaños, Anuncios y Solicitudes: nada de Finanzas ni Eventos.
 // Cada usuario solo ve los datos de SU iglesia (iglesiaId).

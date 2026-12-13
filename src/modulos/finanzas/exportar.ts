@@ -12,13 +12,13 @@ interface Datos {
 type Columna = { header: string; key: string; width: number; dinero?: boolean };
 
 /** Columna con el id del registro: si se edita el Excel y se vuelve a subir, se actualiza en vez de duplicar. */
-export const COLUMNA_ID = 'ID Jeivi';
+export const COLUMNA_ID = 'ID JEIVI';
 const MORADO = 'FF4A2C6D';
 
 export async function nuevoLibro() {
   const { default: ExcelJS } = await import('exceljs');
   const libro = new ExcelJS.Workbook();
-  libro.creator = 'Jeivi';
+  libro.creator = 'JEIVI';
   libro.created = new Date();
   const hoja = (nombre: string, columnas: Columna[], filas: Record<string, unknown>[]) => {
     const h = libro.addWorksheet(nombre, { views: [{ state: 'frozen', ySplit: 1 }] });
@@ -125,7 +125,7 @@ export async function exportarExcel(d: Datos, iglesia: string) {
   await descargar(libro, `finanzas-${iglesia.replace(/[^\p{L}\d]+/gu, '-').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
-/** Plantilla vacía con el formato que Jeivi reconoce. */
+/** Plantilla vacía con el formato que JEIVI reconoce. */
 export async function descargarPlantilla() {
   const { libro, hoja } = await nuevoLibro();
   const instr = libro.addWorksheet('Instrucciones');
@@ -140,7 +140,7 @@ export async function descargarPlantilla() {
     '• Tabla por meses: una fila por diácono y una columna por mes con lo que aportó.',
     '',
     'Fechas: 13/11/2026 o 2026-11-13.  Montos: 25 o 25.00 (con o sin $).',
-    'Si descargas el Excel desde Jeivi, verás la columna "ID Jeivi": no la borres. Así, al editar y volver a subir, se actualiza en vez de duplicarse.',
+    'Si descargas el Excel desde JEIVI, verás la columna "ID JEIVI": no la borres. Así, al editar y volver a subir, se actualiza en vez de duplicarse.',
   ].forEach((t, i) => {
     instr.getCell(i + 1, 1).value = t;
     if (i === 0) instr.getCell(i + 1, 1).font = { bold: true, size: 14, color: { argb: MORADO } };
@@ -200,7 +200,7 @@ export async function exportarInventario(bienes: import('./proyectos/datos').Bie
       garantia: b.garantiaHasta || '',
       proyecto: b.proyectoNombre || '',
       notas: b.notas || b.descripcion || '',
-      factura: b.factura?.url.startsWith('http') ? b.factura.url : b.factura ? '(adjunta en Jeivi)' : '',
+      factura: b.factura?.url.startsWith('http') ? b.factura.url : b.factura ? '(adjunta en JEIVI)' : '',
       id: b.id,
     })),
   );

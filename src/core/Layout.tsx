@@ -32,7 +32,7 @@ export function Layout({ modulo, pestanas, children }: { modulo?: Modulo; pestan
         </Link>
         <Link to="/" className="barra-marca">
           {iglesia.logoUrl ? <img src={iglesia.logoUrl} alt="" /> : <span className="marca-j">J</span>}
-          <span className="marca-texto">{modulo ? modulo.nombre : 'Jeivi'}</span>
+          <span className="marca-texto">{modulo ? modulo.nombre : 'JEIVI'}</span>
         </Link>
         {pestanas && (
           <nav className="pestanas">

@@ -477,7 +477,7 @@ export function Importar({ d }: { d: Datos }) {
             </label>
           )}
           {!reemplazar && existentes.size > 0 && <div className="aviso">{existentes.size} fila(s) ya estaban importadas y se omitirán.</div>}
-          {actualizan > 0 && <div className="aviso">{actualizan} fila(s) vienen de un Excel descargado de Jeivi y se actualizarán (no se duplican).</div>}
+          {actualizan > 0 && <div className="aviso">{actualizan} fila(s) vienen de un Excel descargado de JEIVI y se actualizarán (no se duplican).</div>}
 
           <div className="tabla-envoltura">
             <table className="tabla">

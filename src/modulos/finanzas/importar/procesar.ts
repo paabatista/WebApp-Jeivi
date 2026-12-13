@@ -64,7 +64,7 @@ export interface FilaProcesada {
   metodo?: string;
   nota?: string;
   campos?: Record<string, string>;
-  /** Id del registro si el Excel salió de Jeivi (columna "ID Jeivi"): se actualiza en vez de duplicar. */
+  /** Id del registro si el Excel salió de JEIVI (columna "ID JEIVI"): se actualiza en vez de duplicar. */
   idJeivi?: string;
   error?: string;
 }

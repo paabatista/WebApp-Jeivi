@@ -3,7 +3,7 @@
  * Cada archivo queda registrado en iglesias/{ig}/archivos con quién lo subió y cuándo:
  * ese registro es el "historial" de archivos (no se borra ni se sobrescribe).
  *
- * Se activa con VITE_STORAGE_ACTIVO=1 (requiere plan Blaze). Sin eso, Jeivi sigue funcionando:
+ * Se activa con VITE_STORAGE_ACTIVO=1 (requiere plan Blaze). Sin eso, JEIVI sigue funcionando:
  * las fotos se guardan reducidas dentro del registro y los banners guardan solo una miniatura.
  */
 import { getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';

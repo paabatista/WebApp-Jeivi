@@ -332,7 +332,7 @@ function Resumen({ d }: { d: DatosFin }) {
   }
 
   const recordatorio = (u: PersonaFin, deuda: string, total: number) =>
-    `Hola ${u.nombre.split(' ')[0]}, Dios te bendiga. Te recordamos que tienes pendiente ${dinero(total)} en aportes: ${deuda}. Puedes ver tu estado de cuenta en Jeivi: ${window.location.origin}/m/finanzas\n\n${iglesia.nombre}`;
+    `Hola ${u.nombre.split(' ')[0]}, Dios te bendiga. Te recordamos que tienes pendiente ${dinero(total)} en aportes: ${deuda}. Puedes ver tu estado de cuenta en JEIVI: ${window.location.origin}/m/finanzas\n\n${iglesia.nombre}`;
 
   if (verUid) {
     const u = porDiacono.find((x) => x.u.uid === verUid)?.u;

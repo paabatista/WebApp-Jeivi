@@ -53,7 +53,7 @@ function valor(v: unknown): string {
   return t.length > 140 ? t.slice(0, 140) + '…' : t;
 }
 
-/** Lista de todo lo que se hizo en Jeivi (opcionalmente de un solo módulo). */
+/** Lista de todo lo que se hizo en JEIVI (opcionalmente de un solo módulo). */
 export function ListaActividad({ soloModulo }: { soloModulo?: string }) {
   const { puede } = useSesion();
   const [limite, setLimite] = useState(300);

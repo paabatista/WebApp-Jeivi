@@ -2,7 +2,7 @@
  * Envío de correos. Proveedores gratuitos soportados:
  *  - Resend (EMAIL_PROVIDER=resend, RESEND_API_KEY) — 3.000/mes; requiere verificar el dominio de la iglesia.
  *  - Brevo  (EMAIL_PROVIDER=brevo,  BREVO_API_KEY)  — 300/día; basta con verificar el correo remitente.
- * Remitente: EMAIL_FROM, ej. "Jeivi <lectura@ministeriojesucristoimperiodevida.com>".
+ * Remitente: EMAIL_FROM, ej. "JEIVI <lectura@ministeriojesucristoimperiodevida.com>".
  */
 export interface Correo {
   para: string;
@@ -13,9 +13,10 @@ export interface Correo {
 }
 
 function remitente() {
-  const from = process.env.EMAIL_FROM || 'Jeivi <onboarding@resend.dev>';
+  // El nombre de la app siempre va en mayúsculas (JEIVI), aunque en Vercel esté escrito "Jeivi".
+  const from = (process.env.EMAIL_FROM || 'JEIVI <onboarding@resend.dev>').replace(/\bjeivi\b(?=[^<]*<)/gi, 'JEIVI');
   const m = from.match(/^(.*)<(.+)>$/);
-  return m ? { nombre: m[1].trim(), email: m[2].trim(), crudo: from } : { nombre: 'Jeivi', email: from, crudo: from };
+  return m ? { nombre: m[1].trim(), email: m[2].trim(), crudo: from } : { nombre: 'JEIVI', email: from, crudo: from };
 }
 
 async function enviarResend(correos: Correo[]) {

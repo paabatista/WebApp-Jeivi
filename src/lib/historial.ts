@@ -1,5 +1,5 @@
 /**
- * Historial (auditoría) de Jeivi: cada vez que alguien del equipo crea, edita o borra algo,
+ * Historial (auditoría) de JEIVI: cada vez que alguien del equipo crea, edita o borra algo,
  * se guarda quién, cuándo, qué había antes y qué quedó. El historial es de solo-agregar:
  * las reglas no permiten editarlo ni borrarlo, ni siquiera al super admin.
  */

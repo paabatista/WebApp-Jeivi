@@ -206,7 +206,7 @@ function TicketMes({
   const puedeMarcar = esPastor || esMio;
   const mensajeAviso = encargo?.diaconoUid
     ? `Hola ${encargo.diaconoNombre.split(' ')[0]} 🙌 Te toca el encargo de los cumpleaños de ${nombreMes(mes)} (${cumples.length} cumpleañero${cumples.length === 1 ? '' : 's'}). ` +
-      `Entra a Jeivi → Cumpleaños → Encargados para hacer y enviar los banners.${encargo.nota ? ` Nota: ${encargo.nota}` : ''} ${location.origin}/m/cumpleanos/encargados`
+      `Entra a JEIVI → Cumpleaños → Encargados para hacer y enviar los banners.${encargo.nota ? ` Nota: ${encargo.nota}` : ''} ${location.origin}/m/cumpleanos/encargados`
     : '';
   const tel = usuarios.find((u) => u.uid === encargo?.diaconoUid)?.whatsapp;
 

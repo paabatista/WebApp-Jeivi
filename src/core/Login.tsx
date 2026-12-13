@@ -43,7 +43,7 @@ export function Login() {
       <div className="login-caja">
         <div className="login-marca">
           {iglesia.logoUrl ? <img src={iglesia.logoUrl} alt="" /> : <span className="marca-j grande">J</span>}
-          <h1>Jeivi</h1>
+          <h1>JEIVI</h1>
           <p>{iglesia.nombre}</p>
         </div>
 

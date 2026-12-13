@@ -32,7 +32,7 @@ export const ETIQUETA_CUMPLE: Record<CampoCumple, string> = {
   telefono: 'WhatsApp / teléfono',
   familia: 'Familia / responsable',
   tipo: 'Tipo (adulto o hijo/a)',
-  id: 'ID Jeivi',
+  id: 'ID JEIVI',
 };
 
 export const CAMPOS_CUMPLE: CampoCumple[] = ['nombre', 'apellido', 'fecha', 'dia', 'mes', 'anio', 'telefono', 'familia', 'tipo', 'id'];
@@ -160,7 +160,7 @@ export interface FilaCumple {
   familia: string;
   /** null = el Excel no dice si es adulto o hijo. */
   parentesco: Cumple['parentesco'] | null;
-  /** Id de Jeivi si el Excel se descargó de la app. */
+  /** Id de JEIVI si el Excel se descargó de la app. */
   idJeivi: string;
   /** Texto original de la fecha (para mostrar por qué no se entendió). */
   fechaTexto: string;
@@ -304,7 +304,7 @@ function sinCambios(c: Cumple, f: FilaCumple) {
 }
 
 /**
- * Decide para cada fila válida si es nueva, si actualiza un registro (mismo ID Jeivi, o algo que ya vino de un Excel)
+ * Decide para cada fila válida si es nueva, si actualiza un registro (mismo ID JEIVI, o algo que ya vino de un Excel)
  * o si es un posible duplicado: alguien con el mismo nombre registrado por el link o a mano, o la misma fila
  * repetida en el Excel. Volver a subir la lista actualizada nunca duplica: lo ya importado se actualiza.
  */

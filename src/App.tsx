@@ -44,7 +44,7 @@ function RutaModulo() {
 
 function AppPrivada() {
   const { cargando, perfil, usuario, estadoAcceso } = useSesion();
-  if (cargando) return <Cargando texto="Abriendo Jeivi…" />;
+  if (cargando) return <Cargando texto="Abriendo JEIVI…" />;
   if (usuario && !perfil && estadoAcceso === 'verificar') return <PantallaVerificar />;
   if (usuario && !perfil && estadoAcceso === 'sinInvitacion') return <PantallaSinInvitacion />;
   if (usuario && !perfil) return <Cargando texto="Revisando tu acceso…" />;
@@ -66,7 +66,7 @@ export default function App() {
     const r = document.documentElement.style;
     r.setProperty('--primario', iglesia.colorPrimario);
     r.setProperty('--acento', iglesia.colorAcento);
-    document.title = `Jeivi · ${iglesia.nombreCorto}`;
+    document.title = `JEIVI · ${iglesia.nombreCorto}`;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', iglesia.colorPrimario);
   }, [iglesia]);
 

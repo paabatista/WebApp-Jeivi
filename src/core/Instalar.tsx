@@ -30,7 +30,7 @@ const LLAVE = 'jeivi-instalar-oculto';
 const yaInstalada = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 const esIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-/** Tarjeta en el inicio: "Instala Jeivi en tu celular" (Android: un toque; iPhone: instrucciones). */
+/** Tarjeta en el inicio: "Instala JEIVI en tu celular" (Android: un toque; iPhone: instrucciones). */
 export function BotonInstalar() {
   const [, refrescar] = useState(0);
   const [oculto, setOculto] = useState(() => {
@@ -75,7 +75,7 @@ export function BotonInstalar() {
     <div className="tarjeta instalar">
       <img src="/icono-192.png" alt="" />
       <div className="instalar-texto">
-        <strong>Instala Jeivi en tu celular</strong>
+        <strong>Instala JEIVI en tu celular</strong>
         <span className="suave pequeno">Ábrela desde la pantalla de inicio, como cualquier app.</span>
         {verPasos && ios && (
           <ol className="instalar-pasos">

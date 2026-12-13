@@ -39,7 +39,7 @@ const COLUMNAS = [
   { header: 'Tipo', key: 'tipo', width: 10 },
 ];
 
-/** Excel con todos los cumpleaños: se puede editar y volver a subir (la columna ID Jeivi evita duplicados). */
+/** Excel con todos los cumpleaños: se puede editar y volver a subir (la columna ID JEIVI evita duplicados). */
 export async function exportarCumples(lista: Cumple[]) {
   const { libro, hoja } = await nuevoLibro();
   hoja(
@@ -70,7 +70,7 @@ async function descargarPlantillaCumples() {
     'Una fila por persona. Súbela en Cumpleaños → Registros → Importar Excel.',
     '• Fecha de nacimiento: 15/03/1985, o solo 15/03 si no quieren dar el año.',
     '• Tipo: Adulto o Hijo/a.  Familia: para agrupar a los hijos con sus papás (ej. Familia Pérez).',
-    '• Si ya tienen su propia lista, súbanla tal cual: Jeivi reconoce las columnas.',
+    '• Si ya tienen su propia lista, súbanla tal cual: JEIVI reconoce las columnas.',
     '• Cuando la actualicen, vuelvan a subirla: lo que ya estaba se actualiza y no se duplica.',
   ].forEach((t, i) => {
     instr.getCell(i + 1, 1).value = t;
@@ -264,7 +264,7 @@ export function ImportarCumples({ lista }: { lista: Cumple[] }) {
           <FileSpreadsheet size={22} /> Importar cumpleaños desde Excel
         </h2>
         <p className="suave">
-          Sube la lista que ya tienen: Excel (.xlsx, .xls, .csv) o Word (.docx), sea una tabla o una lista escrita. Jeivi reconoce las columnas y te muestra una vista previa antes de guardar. Cuando
+          Sube la lista que ya tienen: Excel (.xlsx, .xls, .csv) o Word (.docx), sea una tabla o una lista escrita. JEIVI reconoce las columnas y te muestra una vista previa antes de guardar. Cuando
           la actualicen, vuelvan a subirla: lo nuevo se agrega, lo que cambió se actualiza y nadie se duplica. A quien ya se registró por el
           link solo se le completan los datos que le falten.
         </p>

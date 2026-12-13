@@ -13,7 +13,7 @@ import {
 import type { Rol } from '../lib/roles';
 
 /**
- * Registro de módulos de Jeivi (como las "apps" de Odoo).
+ * Registro de módulos de JEIVI (como las "apps" de Odoo).
  * Para agregar un módulo nuevo: añadirlo aquí, crear su carpeta en src/modulos/<id>
  * y registrar su ruta en App.tsx. Los que están "proximamente" se muestran en el lanzador
  * con una etiqueta y una pantalla de vista previa.

@@ -9,7 +9,7 @@ function Marco({ children }: { children: React.ReactNode }) {
       <div className="login-caja">
         <div className="login-marca">
           {iglesia.logoUrl ? <img src={iglesia.logoUrl} alt="" /> : <span className="marca-j grande">J</span>}
-          <h1>Jeivi</h1>
+          <h1>JEIVI</h1>
           <p>{iglesia.nombre}</p>
         </div>
         {children}
@@ -75,7 +75,7 @@ export function PantallaSinInvitacion() {
         <ShieldOff size={40} className="texto-error" />
         <h2>Tu correo no tiene acceso</h2>
         <p className="suave">
-          <strong>{usuario?.email}</strong> no fue invitado a Jeivi. Pide a un pastor que te invite con este mismo correo y vuelve a entrar.
+          <strong>{usuario?.email}</strong> no fue invitado a JEIVI. Pide a un pastor que te invite con este mismo correo y vuelve a entrar.
         </p>
       </div>
       <button className="boton primario ancho" onClick={() => salir()}>

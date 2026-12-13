@@ -98,7 +98,7 @@ export interface Importacion {
 }
 
 /**
- * Diáconos que aún no tienen cuenta en Jeivi (vienen de un Excel): se guardan con un id
+ * Diáconos que aún no tienen cuenta en JEIVI (vienen de un Excel): se guardan con un id
  * "ext:nombre" y luego un pastor los vincula con su usuario.
  */
 export const esExterno = (uid: string) => uid.startsWith('ext:');
@@ -221,7 +221,7 @@ export interface PersonaFin {
   uid: string;
   nombre: string;
   whatsapp?: string;
-  /** Aún no tiene cuenta en Jeivi (vino de un Excel). */
+  /** Aún no tiene cuenta en JEIVI (vino de un Excel). */
   externo: boolean;
 }
 

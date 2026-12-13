@@ -1,5 +1,5 @@
 /**
- * Niveles de acceso de Jeivi (solo el equipo de la iglesia tiene usuario):
+ * Niveles de acceso de JEIVI (solo el equipo de la iglesia tiene usuario):
  *  - superadmin: todo, incluida la configuración de la app (módulos, marca, nombrar pastores).
  *  - pastor:     casi todo (usuarios, finanzas, ciclos, contenidos) pero no la configuración de la app.
  *  - diacono:    entra a los módulos, edita cosas básicas, genera banners, anuncios y links de registro;

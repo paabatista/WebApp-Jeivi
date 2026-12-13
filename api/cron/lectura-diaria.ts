@@ -107,11 +107,11 @@ ${nota ? `<div style="font-family:Georgia,serif;font-style:italic;font-size:16px
 <tr><td style="padding:24px 26px">
 <p style="margin:0 0 16px;font-size:15px;line-height:1.5">Hola${d.nombre ? ' ' + esc(d.nombre.split(' ')[0]) : ''}, esta es la lectura de hoy del plan <strong>«La Biblia en 6 meses»</strong>. Compártela con tus hermanos y grupos:</p>
 <a href="${waUrl}" style="display:block;text-align:center;background:#1fa855;color:#ffffff;text-decoration:none;font-weight:700;padding:14px;border-radius:12px;margin-bottom:10px">Reenviar por WhatsApp</a>
-<a href="${appUrl}/m/lectura" style="display:block;text-align:center;background:${primario};color:#ffffff;text-decoration:none;font-weight:700;padding:14px;border-radius:12px">Ver en Jeivi y marcar como leído</a>
+<a href="${appUrl}/m/lectura" style="display:block;text-align:center;background:${primario};color:#ffffff;text-decoration:none;font-weight:700;padding:14px;border-radius:12px">Ver en JEIVI y marcar como leído</a>
 </td></tr>
 <tr><td style="padding:0 26px 22px;font-size:12px;color:#6b6478;text-align:center">${esc(nombreIglesia)}<br><a href="${bajaUrl}" style="color:#6b6478">Dejar de recibir estos correos</a></td></tr>
 </table></td></tr></table></body></html>`;
-      const texto = `${mensajeWa}\n\nCompartir por WhatsApp: ${waUrl}\nVer en Jeivi: ${appUrl}/m/lectura\n\nDejar de recibir: ${bajaUrl}`;
+      const texto = `${mensajeWa}\n\nCompartir por WhatsApp: ${waUrl}\nVer en JEIVI: ${appUrl}/m/lectura\n\nDejar de recibir: ${bajaUrl}`;
       return { para: d.email, asunto: `📖 Hoy toca: ${lectura}`, html, texto, bajaUrl };
     });
 

@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Reglas de Firebase Storage de Jeivi.
+// Reglas de Firebase Storage de JEIVI.
 // - Todo está aislado por iglesia: /iglesias/{iglesiaId}/...
 // - Lo que no esté permitido aquí queda DENEGADO.
 // - Nada se sobrescribe ni se borra desde la app: los archivos son el historial permanente.

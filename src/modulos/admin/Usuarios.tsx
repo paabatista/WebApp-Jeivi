@@ -12,7 +12,7 @@ import { ETIQUETA_ROL, NIVEL, ROLES, rolesAsignables, type Rol } from '../../lib
 const modulo = moduloPorId('usuarios')!;
 
 const DESCRIPCION_ROL: Record<Rol, string> = {
-  superadmin: 'Todo, incluida la configuración de la app. Solo se asigna desde la consola de Firebase y no se puede quitar ni borrar desde Jeivi.',
+  superadmin: 'Todo, incluida la configuración de la app. Solo se asigna desde la consola de Firebase y no se puede quitar ni borrar desde JEIVI.',
   pastor: 'Administra usuarios, invitaciones, finanzas y contenidos. No cambia la configuración de la app.',
   diacono:
     'Entra a los módulos, edita cosas básicas y genera banners y links. En Finanzas ve su cuenta, el resumen (solo totales) y los proyectos sin editar; si tiene marcado “Lleva finanzas”, también importa, descarga y registra todo.',
@@ -39,7 +39,7 @@ function Invitaciones({ usuarios }: { usuarios: Perfil[] }) {
   const pendientes = lista.filter((i) => !correos.has(i.id));
   const url = window.location.origin;
   const mensaje = (i: Invitacion) =>
-    `Hola ${i.nombre.split(' ')[0]}, Dios te bendiga. Te invitamos a Jeivi, la plataforma de ${iglesia.nombre}, como ${ETIQUETA_ROL[i.rol].toLowerCase()}.\n\n` +
+    `Hola ${i.nombre.split(' ')[0]}, Dios te bendiga. Te invitamos a JEIVI, la plataforma de ${iglesia.nombre}, como ${ETIQUETA_ROL[i.rol].toLowerCase()}.\n\n` +
     `1. Entra a ${url}\n2. Usa "Continuar con Google" con el correo ${i.email} (o "Tengo invitación: crear cuenta" con ese mismo correo).\n\n¡Bienvenido!`;
 
   async function invitar(e: FormEvent) {
@@ -75,7 +75,7 @@ function Invitaciones({ usuarios }: { usuarios: Perfil[] }) {
         <MailPlus size={20} /> Invitar al equipo
       </h2>
       <p className="suave">
-        Jeivi es solo por invitación: únicamente pueden entrar los correos que invites aquí, con el nivel que elijas. La
+        JEIVI es solo por invitación: únicamente pueden entrar los correos que invites aquí, con el nivel que elijas. La
         congregación no necesita cuenta (usa los links de cada módulo).
       </p>
       <form className="fila" onSubmit={invitar}>
@@ -179,7 +179,7 @@ export function Usuarios() {
   }
 
   async function eliminar(u: Perfil) {
-    if (!confirm(`¿Eliminar a ${u.nombre} (${u.email})?\n\nPerderá el acceso a Jeivi. Sus registros de finanzas se conservan.`)) return;
+    if (!confirm(`¿Eliminar a ${u.nombre} (${u.email})?\n\nPerderá el acceso a JEIVI. Sus registros de finanzas se conservan.`)) return;
     setError('');
     try {
       await borrarDoc(`users/${u.uid}`);

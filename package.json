@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Jeivi — plataforma modular para la gestión de la iglesia",
+  "description": "JEIVI — plataforma modular para la gestión de la iglesia",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

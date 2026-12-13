@@ -8,7 +8,7 @@ const IGLESIA_POR_DEFECTO = 'Ministerio Jesucristo Imperio de Vida';
  * Vista previa de los links públicos (/p/:token) al compartirlos por WhatsApp, Facebook, etc.
  * WhatsApp no ejecuta la app: solo lee el título, la descripción y la imagen del HTML.
  * Esta función devuelve la misma página de la app, pero con los datos de ESE link
- * (registro de cumpleaños, lectura diaria, inscripción a un evento…), en vez de la descripción general de Jeivi.
+ * (registro de cumpleaños, lectura diaria, inscripción a un evento…), en vez de la descripción general de JEIVI.
  */
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
