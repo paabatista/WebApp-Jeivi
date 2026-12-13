@@ -8,7 +8,7 @@ import { COLUMNA_ID, descargar, nuevoLibro } from '../finanzas/exportar';
 import { ACEPTA_ARCHIVOS, leerArchivo, type Hoja } from '../finanzas/importar/leerArchivo';
 import { normalizarNombre, texto } from '../finanzas/importar/normalizar';
 import { leerWord } from './leerWord';
-import { MESES, ORIGEN_CUMPLE, RUTA_CUMPLES, textoFecha, type Cumple } from './datos';
+import { MESES, RUTA_CUMPLES, registradoPor, textoFecha, type Cumple } from './datos';
 import {
   CAMPOS_CUMPLE,
   ETIQUETA_CUMPLE,
@@ -53,7 +53,7 @@ export async function exportarCumples(lista: Cumple[]) {
         telefono: c.telefono || '',
         familia: c.familia || '',
         tipo: c.parentesco === 'hijo' ? 'Hijo/a' : 'Adulto',
-        origen: ORIGEN_CUMPLE[c.origen] || '',
+        origen: registradoPor(c),
         id: c.id,
       })),
   );

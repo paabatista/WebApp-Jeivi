@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Hoja } from '../finanzas/importar/leerArchivo';
-import { mismosQue, nombresParecidos, posiblesDuplicados, unirRegistros, type Cumple } from './datos';
+import { mismosQue, nombresParecidos, posiblesDuplicados, registradoPor, unirRegistros, type Cumple } from './datos';
 import { arreglarNombre, decidirAcciones, decisionInicial, filaEncabezadoCumples, marcarRepetidos, mesDeHoja, parsearCumple, procesarCumples, resolverDuplicado, sugerirMapeoCumples, type Duplicado } from './importarDatos';
 
 const A = 2026;
@@ -191,5 +191,14 @@ describe('nombres escritos distinto en la lista actualizada', () => {
     const c: Cumple = { ...base, id: 'c', nombre: 'Pedro Gómez', dia: 3, mes: 4 };
     expect(posiblesDuplicados([a, b, c]).map((g) => g.map((x) => x.id))).toEqual([['a', 'b']]);
     expect(mismosQue([a, c], { nombre: 'María José Gómez', dia: 3, mes: 4 }).map((x) => x.id)).toEqual(['a']);
+  });
+});
+
+describe('registrado por', () => {
+  it('muestra el rol de quien lo agregó a mano', () => {
+    expect(registradoPor({ origen: 'manual', autor: { uid: 'u', nombre: 'Ana', rol: 'lider' } })).toBe('Líder');
+    expect(registradoPor({ origen: 'manual', autor: { uid: 'u', nombre: 'Eva', rol: 'superadmin' } })).toBe('Pastor');
+    expect(registradoPor({ origen: 'manual' })).toBe('Equipo');
+    expect(registradoPor({ origen: 'excel' })).toBe('Excel');
   });
 });

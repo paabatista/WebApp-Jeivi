@@ -23,9 +23,19 @@ export interface Cumple {
   importacion?: { archivo: string; hoja: string; fecha: string };
   /** Ids de personas con el mismo nombre y fecha que se confirmó que son OTRAS personas (no se avisa como duplicado). */
   distintos?: string[];
+  /** Quién lo agregó a mano (para mostrar si fue un líder, diácono o pastor). */
+  autor?: { uid: string; nombre: string; rol: string };
 }
 
-export const ORIGEN_CUMPLE: Record<Cumple['origen'], string> = { link: 'Link', manual: 'Diácono', excel: 'Excel' };
+export const ORIGEN_CUMPLE: Record<Cumple['origen'], string> = { link: 'Link', manual: 'Equipo', excel: 'Excel' };
+
+const ROL_AUTOR: Record<string, string> = { superadmin: 'Pastor', pastor: 'Pastor', diacono: 'Diácono', lider: 'Líder' };
+
+/** Quién lo registró: "Link", "Excel" o, si se agregó a mano, el rol de quien lo hizo (Líder, Diácono, Pastor). */
+export function registradoPor(c: Pick<Cumple, 'origen' | 'autor'>): string {
+  if (c.origen === 'manual') return (c.autor && ROL_AUTOR[c.autor.rol]) || ORIGEN_CUMPLE.manual;
+  return ORIGEN_CUMPLE[c.origen] || 'Registro';
+}
 
 export const RUTA_CUMPLES = `iglesias/${IGLESIA_ID}/cumpleanos`;
 

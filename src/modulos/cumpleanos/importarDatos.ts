@@ -5,7 +5,7 @@
  */
 import type { Hoja } from '../finanzas/importar/leerArchivo';
 import { detectarFilaEncabezado, huella, normalizarNombre, numeroMes, sinTildes, sugerirMapeoCon, texto, type Celda } from '../finanzas/importar/normalizar';
-import { claveNombre, nombresParecidos, ORIGEN_CUMPLE, type Cumple } from './datos';
+import { claveNombre, nombresParecidos, registradoPor, type Cumple } from './datos';
 
 export type CampoCumple = 'nombre' | 'apellido' | 'fecha' | 'dia' | 'mes' | 'anio' | 'telefono' | 'familia' | 'tipo' | 'id';
 
@@ -359,7 +359,7 @@ export async function decidirAcciones(filas: FilaCumple[], existentes: Cumple[])
           id: parecido.id,
           idNuevo: idImp,
           motivo: 'nombre-parecido',
-          detalle: `Se parece a “${parecido.nombre}”, con la misma fecha (${ORIGEN_CUMPLE[parecido.origen] || 'registro'})`,
+          detalle: `Se parece a “${parecido.nombre}”, con la misma fecha (${registradoPor(parecido)})`,
           campos: camposQueFaltan(parecido, f),
         };
       else if (!igual) accion = { tipo: 'nuevo', id: idImp };
@@ -367,7 +367,7 @@ export async function decidirAcciones(filas: FilaCumple[], existentes: Cumple[])
       else if (igual.dia !== f.dia || igual.mes !== f.mes)
         accion = { tipo: 'duplicado', id: igual.id, idNuevo: idImp, motivo: 'otra-fecha', detalle: `Ya está registrado(a) con otra fecha (${textoCorto(igual)})`, campos: [] };
       else
-        accion = { tipo: 'duplicado', id: igual.id, idNuevo: idImp, motivo: 'misma-fecha', detalle: `Ya está registrado(a) con la misma fecha (${ORIGEN_CUMPLE[igual.origen] || 'registro'})`, campos: camposQueFaltan(igual, f) };
+        accion = { tipo: 'duplicado', id: igual.id, idNuevo: idImp, motivo: 'misma-fecha', detalle: `Ya está registrado(a) con la misma fecha (${registradoPor(igual)})`, campos: camposQueFaltan(igual, f) };
     }
     if (accion.tipo === 'actualizar' && sinCambios(porId.get(accion.id)!, f)) accion = { tipo: 'existe', id: accion.id, detalle: 'Sin cambios' };
     usados.add(accion.id);

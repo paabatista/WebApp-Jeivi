@@ -15,7 +15,7 @@ import { limpiarTelefono, numeroWhatsApp } from '../lectura/suscriptores';
 import { BannerCumple } from './BannerCumple';
 import { AvisoEncargo, Encargos, marcarFelicitado, useEncargos } from './Encargos';
 import { ImportarCumples, exportarCumples } from './ImportarCumples';
-import { MESES, ORIGEN_CUMPLE, RUTA_CUMPLES, diasParaCumple, edadQueCumple, mensajeFelicitacion, mismosQue, posiblesDuplicados, textoFecha, unirRegistros, type Cumple } from './datos';
+import { MESES, RUTA_CUMPLES, registradoPor, diasParaCumple, edadQueCumple, mensajeFelicitacion, mismosQue, posiblesDuplicados, textoFecha, unirRegistros, type Cumple } from './datos';
 
 const modulo = moduloPorId('cumpleanos')!;
 
@@ -261,6 +261,8 @@ function FormCumple({ inicial, lista, alTerminar, alEditar }: { inicial?: Cumple
       autorizaFoto: inicial?.autorizaFoto ?? true,
       creado: inicial?.creado || new Date().toISOString(),
       ...(distintos.length ? { distintos } : {}),
+      // Al agregarlo se guarda quién lo hizo (al editar se conserva el autor original).
+      ...(!inicial && perfil ? { autor: { uid: perfil.uid, nombre: perfil.nombre, rol: perfil.rol } } : {}),
     };
     await guardarDoc(`${RUTA_CUMPLES}/${inicial?.id || nuevoId(16)}`, datos, false);
     alTerminar();
@@ -327,7 +329,7 @@ function FormCumple({ inicial, lista, alTerminar, alEditar }: { inicial?: Cumple
           </strong>
           <span>
             Ya está registrado(a) con la misma fecha y el nombre igual o parecido:{' '}
-            {parecidos.map((c) => `${c.nombre} (${textoFecha(c)}${c.familia ? `, ${c.familia}` : ''}, ${ORIGEN_CUMPLE[c.origen] || 'registro'})`).join('; ')}.
+            {parecidos.map((c) => `${c.nombre} (${textoFecha(c)}${c.familia ? `, ${c.familia}` : ''}, ${registradoPor(c)})`).join('; ')}.
           </span>
           <div className="acciones">
             <button type="button" className="boton" onClick={() => alEditar(parecidos[0])}>
@@ -418,7 +420,7 @@ function Registros({ lista }: { lista: Cumple[] }) {
                 </td>
                 <td>{c.familia || '—'}</td>
                 <td>{c.telefono || '—'}</td>
-                <td>{ORIGEN_CUMPLE[c.origen] || '—'}</td>
+                <td title={c.autor ? `Lo agregó ${c.autor.nombre}` : undefined}>{registradoPor(c)}</td>
                 <td className="acciones-fila">
                   <button className="icono-boton" title="Editar" onClick={() => setEditando(c)}>
                     <Pencil size={15} />
@@ -497,7 +499,7 @@ function Duplicados({ lista }: { lista: Cumple[] }) {
           <div>
             <strong>{[...new Set(g.map((c) => c.nombre))].join(' / ')}</strong> · {textoFecha(g[0])}
             <div className="pequeno">
-              {g.map((c) => [ORIGEN_CUMPLE[c.origen] || 'Registro', c.familia, c.telefono, c.foto ? 'con foto' : ''].filter(Boolean).join(', ')).join('  |  ')}
+              {g.map((c) => [registradoPor(c), c.familia, c.telefono, c.foto ? 'con foto' : ''].filter(Boolean).join(', ')).join('  |  ')}
             </div>
           </div>
           <div className="acciones">
